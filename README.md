@@ -4,7 +4,7 @@
 
 ## 安装
 
-从 [Releases](https://github.com/icenfn/ESPhub/releases) 下载 `ESPhub-0.1.1-release.apk` 直接安装。所有版本用仓库内同一密钥构建（见下文），可直接覆盖旧版本。
+从 [Releases](https://github.com/icenfn/ESPhub/releases) 下载 `ESPhub-0.1.1-release.apk` 直接安装。
 
 ## 项目信息
 
@@ -23,9 +23,6 @@
 - **烧录**：选择 USB 串口设备与芯片型号，添加若干 `.bin` 文件并各自指定目标地址，可选高速模式（载入 stub）与固件压缩，一次会话写完全部文件。
 - **导出**：从指定地址与长度读取 flash，生成可分享的 `.bin`，读取完成后按 MD5 自检。
 - **监视器**：串口数据实时显示，支持时间戳、自动换行、滚动锁定、清空与发送。
-- **设置**：主题模式、8 种主题色、复位策略、错误日志、开源许可、隐私说明。
-
-运行日志面板逐条打印握手、载入高速组件、每段落位与校验结果；出错时弹窗只提示一句话，完整原因在日志里，可一键复制。崩溃与操作失败同时写入应用私有目录的 `error_logs/`，在「错误日志」页查看，日志头带上应用版本、机型与系统版本。
 
 ## 构建
 
@@ -35,9 +32,9 @@ export ANDROID_HOME=/path/to/android-sdk
 ./build_local.sh :app:assembleRelease
 ```
 
-产物在 `app/build/outputs/apk/release/`，脚本会复制到 `deliver/`。只打 release，不打 debug。
+产物在 `app/build/outputs/apk/release/`，脚本会复制到 `deliver/`。
 
-CI 由 `.github/workflows/release.yml` 承担：推送 `v*` 标签自动构建、签名并生成 GitHub Release。
+CI 由 `.github/workflows/release.yml` ：推送 `v*` 标签自动构建、签名并生成 GitHub Release。
 
 ## 签名
 
@@ -79,10 +76,6 @@ keystore/            固定签名
 - 未实现 flash 加密相关的读写路径。
 - 长时间连续写入依赖 USB 供电与线材质量，断流时请降低波特率或换线。
 
-## 已移除的功能
-
-广告 SDK 与应用内计费、匿名统计与崩溃上报、应用自身在线更新、固件工坊、烧录历史、整片擦除入口、跟随壁纸取色、设置页清空缓存。数据库因此降了一个版本号并删去对应表。
-
 ## 许可证
 
 本项目采用 **Apache-2.0 与 MIT 双许可**：任选其一使用。
@@ -91,7 +84,3 @@ keystore/            固定签名
 - 许可证全文：[LICENSE](./LICENSE)
 - Apache License 2.0：[LICENSE-APACHE.txt](./LICENSE-APACHE.txt)
 - MIT License：[LICENSE-MIT.txt](./LICENSE-MIT.txt)
-
-例外说明：`app/src/main/assets/stubs/` 下的 ESP32 系列 stub 镜像及其 JSON 描述符属于 Espressif Systems 的第三方产物，沿用其随附许可（Apache-2.0 / MIT），详见 `app/src/main/assets/stubs/LICENSE-APACHE.txt` 与 `app/src/main/assets/stubs/LICENSE-MIT.txt`，不受上述双许可选择影响。
-
-`keystore/esphub-debug.jks` 是随仓库公开的固定签名密钥（仅用于开发/自用分发，勿用于应用商店上架），以便 CI 与本地构建产出同签名 APK，可直接覆盖安装。
