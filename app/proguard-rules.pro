@@ -1,0 +1,3 @@
+-keep class com.hoho.android.usbserial.** { *; }
+-dontwarn com.hoho.android.usbserial.**
+-keepclassmembers class * { @androidx.room.* <methods>; }

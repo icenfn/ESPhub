@@ -1,0 +1,189 @@
+package io.esphub.app.ui.nav
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.Upload
+import androidx.compose.material.icons.filled.Usb
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import io.esphub.app.R
+import io.esphub.app.data.prefs.AppSettings
+import io.esphub.app.data.prefs.SettingsRepository
+import io.esphub.app.ui.diagnostics.DiagnosticsScreen
+import io.esphub.app.ui.dump.DumpScreen
+import io.esphub.app.ui.flash.FlashScreen
+import io.esphub.app.ui.flash.FlashViewModel
+import io.esphub.app.ui.monitor.MonitorScreen
+import io.esphub.app.ui.monitor.MonitorViewModel
+import io.esphub.app.ui.settings.LicensesScreen
+import io.esphub.app.ui.settings.SettingsScreen
+import kotlinx.coroutines.launch
+
+private data class MainDestination(val labelRes: Int, val icon: ImageVector)
+
+private val MainDestinations = listOf(
+    MainDestination(R.string.label_flash, Icons.Filled.Download),
+    MainDestination(R.string.label_dump, Icons.Filled.Upload),
+    MainDestination(R.string.label_monitor, Icons.Filled.Terminal),
+)
+
+private const val HOME_ROUTE = "home"
+private const val OPTIONS_ROUTE = "options"
+private const val DIAGNOSTICS_ROUTE = "diagnostics"
+private const val LICENSES_ROUTE = "licenses"
+
+@Composable
+fun AppNav(settingsRepository: SettingsRepository) {
+    val navController = rememberNavController()
+    val scope = rememberCoroutineScope()
+    val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
+
+    // ViewModel 提到这一层，页面切换与返回时串口状态、烧录进度都不会丢
+    val flashViewModel: FlashViewModel = viewModel()
+    val monitorViewModel: MonitorViewModel = viewModel()
+
+    val back: () -> Unit = { navController.popBackStack() }
+
+    NavHost(navController = navController, startDestination = HOME_ROUTE) {
+        composable(HOME_ROUTE) {
+            HomeScreen(flashViewModel, monitorViewModel, onOpenSettings = { navController.navigate(OPTIONS_ROUTE) })
+        }
+        composable(OPTIONS_ROUTE) {
+            SubScreen(titleRes = R.string.label_options, onBack = back) { modifier ->
+                SettingsScreen(
+                    modifier = modifier,
+                    settings = settings,
+                    onThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } },
+                    onAccentKey = { scope.launch { settingsRepository.setAccentKey(it) } },
+                    onAutoReset = { scope.launch { settingsRepository.setResetStrategy(if (it) "Classic" else "No") } },
+                    onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) },
+                    onOpenLicenses = { navController.navigate(LICENSES_ROUTE) },
+                )
+            }
+        }
+        composable(DIAGNOSTICS_ROUTE) {
+            SubScreen(titleRes = R.string.label_diagnostics, onBack = back) { modifier ->
+                DiagnosticsScreen()
+            }
+        }
+        composable(LICENSES_ROUTE) {
+            SubScreen(titleRes = R.string.label_licenses, onBack = back) { modifier ->
+                LicensesScreen(modifier = modifier)
+            }
+        }
+    }
+}
+
+/** 主页脚手架：标题栏 + 底部导航 + 三个可左右滑动的功能页。 */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeScreen(
+    flashViewModel: FlashViewModel,
+    monitorViewModel: MonitorViewModel,
+    onOpenSettings: () -> Unit,
+) {
+    val scope = rememberCoroutineScope()
+    val pagerState = rememberPagerState(pageCount = { MainDestinations.size })
+    val flashState by flashViewModel.state.collectAsStateWithLifecycle()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.app_name)) },
+                actions = {
+                    // USB 状态指示灯：枚举到设备时高亮，点一下重新枚举
+                    val hasDevice = flashState.devices.isNotEmpty()
+                    SmallFloatingActionButton(
+                        onClick = { flashViewModel.refreshDevices() },
+                        containerColor = if (hasDevice) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = if (hasDevice) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    ) { Icon(Icons.Filled.Usb, contentDescription = stringResource(R.string.label_select_device)) }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.label_options))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        bottomBar = {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
+                MainDestinations.forEachIndexed { index, dest ->
+                    val selected = pagerState.currentPage == index
+                    NavigationBarItem(
+                        selected = selected,
+                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                        icon = { Icon(dest.icon, contentDescription = stringResource(dest.labelRes)) },
+                        label = { if (selected) Text(stringResource(dest.labelRes)) else {} },
+                        alwaysShowLabel = false,
+                    )
+                }
+            }
+        },
+    ) { padding ->
+        HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(padding)) { page ->
+            when (page) {
+                0 -> FlashScreen(flashViewModel, monitorViewModel)
+                1 -> DumpScreen(flashViewModel)
+                else -> MonitorScreen(monitorViewModel, flashViewModel)
+            }
+        }
+    }
+}
+
+/**
+ * 子页面脚手架：每个子页都是独立目的地，自带标题栏与返回入口，
+ * 不再复用主页的标题栏和底部导航。
+ */
+@Composable
+fun SubScreen(
+    titleRes: Int,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+    content: @Composable (Modifier) -> Unit,
+) {
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(titleRes)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.label_back))
+                    }
+                },
+                actions = actions,
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+    ) { padding ->
+        Box(Modifier.fillMaxSize().padding(padding)) { content(Modifier.fillMaxSize()) }
+    }
+}

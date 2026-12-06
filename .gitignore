@@ -1,0 +1,9 @@
+_build/
+build/
+deliver/
+local.properties
+*.iml
+.gradle/
+.idea/
+captures/
+*.hprof

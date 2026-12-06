@@ -1,0 +1,268 @@
+package io.esphub.app.ui.settings
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import io.esphub.app.R
+import io.esphub.app.data.prefs.AppSettings
+import io.esphub.app.ui.components.ActionRow
+import io.esphub.app.ui.components.GroupHeader
+import io.esphub.app.ui.components.SectionCard
+import io.esphub.app.ui.components.SwitchRow
+import io.esphub.app.ui.theme.Accent
+import io.esphub.app.ui.theme.currentAccentSeed
+
+private const val PAGE_ABOUT = 1
+
+@Composable
+fun SettingsScreen(
+    modifier: Modifier = Modifier,
+    settings: AppSettings,
+    onThemeMode: (String) -> Unit,
+    onAccentKey: (String) -> Unit,
+    onAutoReset: (Boolean) -> Unit,
+    onOpenDiagnostics: () -> Unit = {},
+    onOpenLicenses: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    var themeDialog by remember { mutableStateOf(false) }
+    var accentDialog by remember { mutableStateOf(false) }
+    var aboutPage by remember { mutableStateOf(-1) }
+
+    val versionName = remember {
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0" }.getOrDefault("0.1.0")
+    }
+    val versionCode = remember {
+        runCatching {
+            val info = context.packageManager.getPackageInfo(context.packageName, 0)
+            if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+        }.getOrDefault(1L)
+    }
+
+    val themeLabel = when (settings.themeMode) {
+        "light" -> stringResource(R.string.label_light)
+        "dark" -> stringResource(R.string.label_dark)
+        else -> stringResource(R.string.label_follow_system)
+    }
+
+    Column(
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        GroupHeader(stringResource(R.string.label_general))
+        SectionCard {
+            ActionRow(
+                label = stringResource(R.string.label_theme),
+                subtitle = stringResource(R.string.msg_theme_subtitle),
+                value = themeLabel,
+            ) { themeDialog = true }
+            AccentColorRow(
+                label = stringResource(R.string.label_theme_color),
+                subtitle = stringResource(R.string.msg_theme_color_subtitle),
+                color = currentAccentSeed(settings.accentKey),
+            ) { accentDialog = true }
+            SwitchRow(
+                label = stringResource(R.string.label_auto_reset),
+                subtitle = stringResource(R.string.msg_auto_reset_subtitle),
+                checked = settings.resetStrategy != "No",
+            ) { onAutoReset(it) }
+        }
+
+        GroupHeader(stringResource(R.string.label_about))
+        SectionCard {
+            ActionRow(
+                label = stringResource(R.string.label_version),
+                subtitle = stringResource(R.string.msg_version_subtitle),
+                value = versionName,
+            ) { aboutPage = PAGE_ABOUT }
+            ActionRow(
+                label = stringResource(R.string.label_licenses),
+                subtitle = stringResource(R.string.msg_licenses_subtitle),
+            ) { onOpenLicenses() }
+            ActionRow(
+                label = stringResource(R.string.label_diagnostics),
+                subtitle = stringResource(R.string.msg_diagnostics_subtitle),
+            ) { onOpenDiagnostics() }
+            ActionRow(
+                label = stringResource(R.string.label_privacy),
+                subtitle = stringResource(R.string.msg_privacy_subtitle),
+            ) { aboutPage = 3 }
+        }
+    }
+
+    if (themeDialog) {
+        val options = listOf(
+            stringResource(R.string.label_follow_system) to "system",
+            stringResource(R.string.label_light) to "light",
+            stringResource(R.string.label_dark) to "dark",
+        )
+        AlertDialog(
+            onDismissRequest = { themeDialog = false },
+            title = { Text(stringResource(R.string.label_theme)) },
+            text = {
+                Column {
+                    options.forEach { (label, value) ->
+                        Text(
+                            label,
+                            Modifier.fillMaxWidth().clickable { onThemeMode(value); themeDialog = false }
+                                .padding(vertical = 12.dp),
+                            color = if (settings.themeMode == value) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+        )
+    }
+
+    if (accentDialog) {
+        // 弹窗内只做暂存，点"应用"才落库，取消则整次改动作废
+        var pendingKey by remember { mutableStateOf(settings.accentKey) }
+        AlertDialog(
+            onDismissRequest = { accentDialog = false },
+            title = { Text(stringResource(R.string.label_theme_color)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Accent.entries.chunked(4).forEach { row ->
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            row.forEach { accent ->
+                                AccentOption(
+                                    accent = accent,
+                                    selected = pendingKey == accent.key,
+                                    modifier = Modifier.weight(1f),
+                                ) {
+                                    pendingKey = accent.key
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    onAccentKey(pendingKey)
+                    accentDialog = false
+                }) { Text(stringResource(R.string.label_apply)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { accentDialog = false }) { Text(stringResource(R.string.label_cancel)) }
+            },
+        )
+    }
+
+
+    if (aboutPage >= 0) {
+        val title: String
+        val body: String
+        when (aboutPage) {
+            PAGE_ABOUT -> {
+                title = stringResource(R.string.label_version)
+                body = stringResource(R.string.msg_version_body, versionName, versionCode.toString())
+            }
+            else -> {
+                title = stringResource(R.string.label_privacy)
+                body = stringResource(R.string.msg_privacy_body)
+            }
+        }
+        AlertDialog(
+            onDismissRequest = { aboutPage = -1 },
+            title = { Text(title) },
+            text = { Text(body, style = MaterialTheme.typography.bodyMedium) },
+            confirmButton = { TextButton(onClick = { aboutPage = -1 }) { Text(stringResource(R.string.label_i_know)) } },
+        )
+    }
+}
+
+/** 主题色入口行：文字在左，当前生效颜色的色点靠右。 */
+@Composable
+private fun AccentColorRow(
+    label: String,
+    subtitle: String,
+    color: Color,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Swatch(color = color, selected = false, size = 20)
+    }
+}
+
+@Composable
+private fun AccentOption(accent: Accent, selected: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.clickable(onClick = onClick).padding(vertical = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Swatch(color = accent.base, selected = selected, size = 34)
+        Text(
+            stringResource(accent.labelRes),
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun Swatch(color: Color, selected: Boolean, size: Int = 26) {
+    Box {
+        Surface(
+            shape = CircleShape,
+            color = color,
+            modifier = Modifier.size(size.dp),
+            border = BorderStroke(
+                if (selected) 3.dp else 1.dp,
+                if (selected) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.outlineVariant,
+            ),
+        ) {}
+        if (selected) {
+            Icon(
+                Icons.Filled.Check,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.Center).size((size * 0.55f).dp),
+            )
+        }
+    }
+}
