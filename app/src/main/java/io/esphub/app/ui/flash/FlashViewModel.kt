@@ -56,7 +56,6 @@ data class FlashUiState(
     val dumpSizeIndex: Int = 5,
     val dumpFile: File? = null,
     val logs: List<String> = emptyList(),
-    val logsFailed: Boolean = false,
 )
 
 data class DeviceEntry(

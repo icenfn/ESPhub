@@ -283,7 +283,7 @@ fun DevicePickerDialog(
 
 /**
  * 烧录/导出进度面板：进度条 + 实时滚动日志。
- * 进行中不给关闭，失败后保留日志并提供复制，方便把完整过程发出去。
+ * 只在操作进行中显示，结束后自动收起；失败原因由上层错误对话框单独提示。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -294,15 +294,12 @@ fun ProgressSheet(
     percent: Int,
     message: String,
     logs: List<String>,
-    failed: Boolean,
-    onDismiss: () -> Unit,
 ) {
     if (!visible) return
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val listState = rememberLazyListState()
-    val context = androidx.compose.ui.platform.LocalContext.current
     LaunchedEffect(logs.size) { if (logs.isNotEmpty()) listState.animateScrollToItem(logs.lastIndex) }
-    ModalBottomSheet(onDismissRequest = { if (failed) onDismiss() }, sheetState = sheetState) {
+    ModalBottomSheet(onDismissRequest = {}, sheetState = sheetState) {
         Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, style = MaterialTheme.typography.titleMedium)
             LinearProgressIndicator(
@@ -326,22 +323,7 @@ fun ProgressSheet(
                     )
                 }
             }
-            Row(
-                Modifier.fillMaxWidth().padding(bottom = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (failed) {
-                    TextButton(onClick = {
-                        runCatching {
-                            val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cm.setPrimaryClip(android.content.ClipData.newPlainText("esphub", logs.joinToString("\n")))
-                        }
-                    }) { Text(stringResource(R.string.label_copy_log)) }
-                }
-                if (failed) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.label_close)) }
-                }
-            }
+            Spacer(Modifier.height(18.dp))
         }
     }
 }

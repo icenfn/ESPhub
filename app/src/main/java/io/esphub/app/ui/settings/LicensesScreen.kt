@@ -39,9 +39,6 @@ private val DEPENDENCIES = listOf(
     Dependency("kotlinx-coroutines", "Apache-2.0", "异步与并发", "https://github.com/Kotlin/kotlinx.coroutines"),
     Dependency("Kotlin 标准库", "Apache-2.0", "语言运行时", "https://github.com/JetBrains/kotlin"),
     Dependency("usb-serial-for-android", "MIT", "USB 串口通信", "https://github.com/mik3y/usb-serial-for-android"),
-    Dependency("kotlin-logging", "Apache-2.0", "日志接口", "https://github.com/oshai/kotlin-logging"),
-    Dependency("slf4j-android", "MIT", "Android 上的日志实现", "https://github.com/uuid-creator/slf4j-android"),
-    Dependency("SLF4J", "MIT", "日志门面", "https://www.slf4j.org"),
     Dependency("esptool（烧录高速组件）", "GPL-2.0-or-later", "芯片高速烧录组件", "https://github.com/espressif/esptool"),
 )
 

@@ -146,14 +146,12 @@ fun DumpScreen(viewModel: FlashViewModel) {
     }
 
     ProgressSheet(
-        visible = (state.busy || state.logs.isNotEmpty()) && state.error == null,
+        visible = state.busy,
         title = stringResource(R.string.label_dumping),
         stageLabel = state.stageLabel,
         percent = state.progress,
         message = state.message,
         logs = state.logs,
-        failed = state.logsFailed,
-        onDismiss = { viewModel.clearError() },
     )
 
     state.error?.let { message ->

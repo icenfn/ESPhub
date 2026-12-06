@@ -93,10 +93,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
 
-    // 日志：与常见 Android 串口工具栈一致
-    implementation("io.github.oshai:kotlin-logging-jvm:8.0.7")
+    // 日志：使用 slf4j-api + slf4j-android
     implementation("org.slf4j:slf4j-api:2.0.20")
-
-    // 日志输出到 logcat
     implementation("uk.uuid.slf4j:slf4j-android:2.0.20-0")
 }

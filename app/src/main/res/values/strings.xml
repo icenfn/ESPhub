@@ -93,9 +93,7 @@
     <string name="label_clear_logs">Clear all logs</string>
     <string name="msg_clear_logs_confirm">All %1$d error logs will be deleted. This cannot be undone.</string>
     <string name="label_copy_log">Copy log</string>
-    <string name="label_close">Close</string>
     <string name="label_refresh">Refresh</string>
-    <string name="msg_error_see_log">Something went wrong. Check the progress log for the exact reason.</string>
     <string name="msg_licenses_hint">The third-party components below are provided under their own licenses. Tap any row to open its project page.</string>
     <string name="label_back">Back</string>
     <string name="label_dumping">Reading flash</string>

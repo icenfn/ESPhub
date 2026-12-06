@@ -93,9 +93,7 @@
     <string name="label_clear_logs">清除日志</string>
     <string name="msg_clear_logs_confirm">将删除全部 %1$d 条错误日志，且无法恢复。</string>
     <string name="label_copy_log">复制日志</string>
-    <string name="label_close">关闭</string>
     <string name="label_refresh">刷新</string>
-    <string name="msg_error_see_log">操作出错，具体原因见进度日志。</string>
     <string name="msg_licenses_hint">以下第三方组件按各自许可证提供，点击任意一行可打开对应项目主页。</string>
     <string name="label_back">返回</string>
     <string name="label_dumping">导出中</string>
