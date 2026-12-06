@@ -60,13 +60,13 @@ fun SettingsScreen(
     var aboutPage by remember { mutableStateOf(-1) }
 
     val versionName = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0" }.getOrDefault("0.1.0")
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.1" }.getOrDefault("0.1.1")
     }
     val versionCode = remember {
         runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-        }.getOrDefault(1L)
+        }.getOrDefault(2L)
     }
 
     val themeLabel = when (settings.themeMode) {
