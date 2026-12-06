@@ -103,7 +103,4 @@
     <string name="label_open_project">打开项目主页</string>
     <string name="label_test_crash">测试触发崩溃</string>
     <string name="msg_test_crash_confirm">这会立刻让应用崩溃并重启，同时写入一条日志。</string>
-    <string name="label_flash_size">Flash 容量</string>
-    <string name="label_spi_flash_mode">SPI 模式</string>
-    <string name="label_spi_flash_speed">SPI 频率</string>
 </resources>

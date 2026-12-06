@@ -108,9 +108,6 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
 
     fun selectDevice(deviceId: Int) = _state.update { it.copy(selectedDeviceId = deviceId) }
     fun setBaudRate(value: Int) = _state.update { it.copy(baudRate = value) }
-    fun setFlashMode(value: String) = _state.update { it.copy(flashMode = value) }
-    fun setFlashFreq(value: String) = _state.update { it.copy(flashFreq = value) }
-    fun setFlashSize(value: String) = _state.update { it.copy(flashSize = value) }
     fun setEraseAll(value: Boolean) = _state.update { it.copy(eraseAll = value) }
     fun setChip(chip: Chip?) = _state.update { it.copy(chip = chip) }
 

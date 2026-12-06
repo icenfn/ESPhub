@@ -1,5 +1,18 @@
 # 更新日志
 
+## [0.1.2] - 2026-12-06
+
+versionCode 3。
+
+### 界面修复
+- 烧录页 / 导出页：错误弹窗不再固定显示「请查看日志」，改为直接展示实际错误信息。
+- 错误日志页（诊断）：重构为独立页面，自带标题栏与返回按钮，刷新 / 自检 / 清空动作移入标题栏 actions；不再复用主页容器。
+- 开源许可页：移除多余的 `GroupHeader`，标题由 `SubScreen` 提供。
+
+### 清理
+- 删除烧录页无用的 SPI 模式 / 频率 / Flash 容量下拉（`FLASH_MODES`/`FLASH_FREQS`/`FLASH_SIZES`）与对应死代码 setter（`setFlashMode`/`setFlashFreq`/`setFlashSize`）；`flashMode`/`flashFreq`/`flashSize` 状态字段保留（`FlashConfig` 仍在使用）。
+- 移除无引用的字符串资源（`label_flash_size`/`label_spi_flash_mode`/`label_spi_flash_speed`）与未使用的 import。
+
 ## [0.1.1] - 2026-12-06
 
 versionCode 2。
@@ -29,4 +42,5 @@ versionCode 2。
 ### 开源许可
 - 采用 Apache-2.0 OR MIT 双许可，新增 `LICENSE` / `LICENSE-APACHE.txt` / `LICENSE-MIT.txt`。
 
+[0.1.2]: https://github.com/icenfn/ESPhub/releases/tag/v0.1.2
 [0.1.1]: https://github.com/icenfn/ESPhub/releases/tag/v0.1.1

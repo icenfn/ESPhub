@@ -103,7 +103,4 @@
     <string name="label_open_project">Open project page</string>
     <string name="label_test_crash">Trigger a test crash</string>
     <string name="msg_test_crash_confirm">This will crash and restart the app right now. A log entry will be written.</string>
-    <string name="label_flash_size">Flash Size</string>
-    <string name="label_spi_flash_mode">SPI Mode</string>
-    <string name="label_spi_flash_speed">SPI Speed</string>
 </resources>

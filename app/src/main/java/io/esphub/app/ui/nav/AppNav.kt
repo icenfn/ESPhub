@@ -91,9 +91,8 @@ fun AppNav(settingsRepository: SettingsRepository) {
             }
         }
         composable(DIAGNOSTICS_ROUTE) {
-            SubScreen(titleRes = R.string.label_diagnostics, onBack = back) { modifier ->
-                DiagnosticsScreen()
-            }
+            // 这一页自带标题栏，动作按钮放在 actions 里
+            DiagnosticsScreen(onBack = back)
         }
         composable(LICENSES_ROUTE) {
             SubScreen(titleRes = R.string.label_licenses, onBack = back) { modifier ->

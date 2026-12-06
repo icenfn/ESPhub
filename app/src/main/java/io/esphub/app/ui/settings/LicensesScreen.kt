@@ -25,7 +25,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.esphub.app.R
-import io.esphub.app.ui.components.GroupHeader
 
 /** 第三方组件：名称、许可、用途，点任意一行打开上游主页。 */
 private data class Dependency(val name: String, val license: String, val usage: String, val url: String)
@@ -54,7 +53,6 @@ fun LicensesScreen(modifier: Modifier = Modifier) {
         modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        GroupHeader(stringResource(R.string.label_licenses))
         Text(
             stringResource(R.string.msg_licenses_hint),
             style = MaterialTheme.typography.bodySmall,

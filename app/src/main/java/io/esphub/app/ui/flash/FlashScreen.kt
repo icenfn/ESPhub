@@ -65,9 +65,6 @@ import io.esphub.app.ui.theme.HexInputKeyboard
 import java.io.File
 
 private val BAUD_RATES = listOf(115200, 230400, 460800, 576000, 921600, 1152000, 1500000, 2000000, 3000000)
-private val FLASH_MODES = listOf("QIO", "QOUT", "DIO", "DOUT")
-private val FLASH_FREQS = listOf("20m", "26m", "40m", "80m")
-private val FLASH_SIZES = listOf("1MB", "2MB", "4MB", "8MB", "16MB", "32MB")
 
 /** 常用起始地址，单位字节；分区表 / 引导 / 应用 / 大容量分区。 */
 private val ADDRESS_PRESETS = listOf(0x0L, 0x8000L, 0x10000L, 0xE0000L)
@@ -135,24 +132,6 @@ fun FlashScreen(viewModel: FlashViewModel, monitorViewModel: MonitorViewModel) {
                     selected = state.baudRate,
                     display = { it.toString() },
                     onSelect = { viewModel.setBaudRate(it) },
-                )
-                DropdownField(
-                    label = stringResource(R.string.label_spi_flash_mode),
-                    options = FLASH_MODES,
-                    selected = state.flashMode,
-                    onSelect = { viewModel.setFlashMode(it) },
-                )
-                DropdownField(
-                    label = stringResource(R.string.label_spi_flash_speed),
-                    options = FLASH_FREQS,
-                    selected = state.flashFreq,
-                    onSelect = { viewModel.setFlashFreq(it) },
-                )
-                DropdownField(
-                    label = stringResource(R.string.label_flash_size),
-                    options = FLASH_SIZES,
-                    selected = state.flashSize,
-                    onSelect = { viewModel.setFlashSize(it) },
                 )
                 SwitchRow(
                     label = stringResource(R.string.label_stub_mode),
@@ -223,7 +202,7 @@ fun FlashScreen(viewModel: FlashViewModel, monitorViewModel: MonitorViewModel) {
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
             title = { Text(stringResource(R.string.label_action_failure)) },
-            text = { Text(stringResource(R.string.msg_error_see_log)) },
+            text = { Text(message) },
             confirmButton = { TextButton(onClick = { viewModel.clearError() }) { Text(stringResource(R.string.label_confirm)) } },
         )
     }

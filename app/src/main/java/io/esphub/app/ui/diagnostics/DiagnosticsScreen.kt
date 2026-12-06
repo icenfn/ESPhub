@@ -10,15 +10,14 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -26,9 +25,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,10 +56,11 @@ import java.util.Locale
 
 /**
  * 错误日志页：闪退与操作失败都在这一页，点任意一条看完整堆栈，可复制或分享。
+ * 自带标题栏，刷新 / 自检 / 清空三个动作放在 actions 里。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun DiagnosticsScreen() {
+fun DiagnosticsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
     var entries by remember { mutableStateOf(ErrorLogStore.list(context)) }
     var selected by remember { mutableStateOf<ErrorEntry?>(null) }
@@ -69,82 +72,94 @@ fun DiagnosticsScreen() {
 
     LaunchedEffect(Unit) { entries = ErrorLogStore.list(context) }
 
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-            Text(
-                stringResource(R.string.label_diagnostics),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f).align(Alignment.CenterVertically),
-            )
-            IconButton(onClick = { entries = ErrorLogStore.list(context) }) {
-                Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.label_refresh))
-            }
-            IconButton(onClick = { testDialog = true }) {
-                Icon(Icons.Filled.BugReport, contentDescription = stringResource(R.string.label_test_crash))
-            }
-            IconButton(onClick = { confirmClear = true }) {
-                Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.label_clear_logs))
-            }
-        }
-
-        if (entries.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(
-                        Icons.Filled.Inbox,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.outlineVariant,
-                        modifier = Modifier.width(56.dp).heightIn(min = 56.dp),
-                    )
-                    Text(
-                        stringResource(R.string.msg_no_error_logs),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 10.dp),
-                    )
-                }
-            }
-        } else {
-            SectionCard {
-                entries.forEachIndexed { index, entry ->
-                    Row(
-                        Modifier.fillMaxWidth().clickable {
-                            selected = entry
-                            detail = ErrorLogStore.read(context, entry.name)
-                        }.padding(vertical = 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Surface(
-                            shape = MaterialTheme.shapes.small,
-                            color = if (entry.level == Level.Fatal.label) MaterialTheme.colorScheme.errorContainer
-                            else MaterialTheme.colorScheme.tertiaryContainer,
-                        ) {
-                            Text(
-                                entry.level.ifBlank { stringResource(R.string.label_level_error) },
-                                style = MaterialTheme.typography.labelSmall,
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
-                            )
-                        }
-                        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                            Text(entry.scene, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
-                            Text(
-                                entry.message,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 2,
-                            )
-                        }
-                        Text(
-                            fmt.format(Date(entry.millis)),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.outline,
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.label_diagnostics)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.label_back),
                         )
                     }
-                    if (index != entries.lastIndex) HorizontalDivider()
+                },
+                actions = {
+                    IconButton(onClick = { entries = ErrorLogStore.list(context) }) {
+                        Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.label_refresh))
+                    }
+                    IconButton(onClick = { testDialog = true }) {
+                        Icon(Icons.Filled.BugReport, contentDescription = stringResource(R.string.label_test_crash))
+                    }
+                    IconButton(onClick = { confirmClear = true }) {
+                        Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.label_clear_logs))
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+            )
+        },
+        containerColor = MaterialTheme.colorScheme.background,
+    ) { padding ->
+        Column(
+            Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            if (entries.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(
+                            Icons.Filled.Inbox,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.outlineVariant,
+                            modifier = Modifier.width(56.dp).heightIn(min = 56.dp),
+                        )
+                        Text(
+                            stringResource(R.string.msg_no_error_logs),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                    }
+                }
+            } else {
+                SectionCard {
+                    entries.forEachIndexed { index, entry ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable {
+                                selected = entry
+                                detail = ErrorLogStore.read(context, entry.name)
+                            }.padding(vertical = 11.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Surface(
+                                shape = MaterialTheme.shapes.small,
+                                color = if (entry.level == Level.Fatal.label) MaterialTheme.colorScheme.errorContainer
+                                else MaterialTheme.colorScheme.tertiaryContainer,
+                            ) {
+                                Text(
+                                    entry.level.ifBlank { stringResource(R.string.label_level_error) },
+                                    style = MaterialTheme.typography.labelSmall,
+                                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp),
+                                )
+                            }
+                            Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                                Text(entry.scene, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                Text(
+                                    entry.message,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 2,
+                                )
+                            }
+                            Text(
+                                fmt.format(Date(entry.millis)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.outline,
+                            )
+                        }
+                        if (index != entries.lastIndex) HorizontalDivider()
+                    }
                 }
             }
         }

@@ -160,7 +160,7 @@ fun DumpScreen(viewModel: FlashViewModel) {
         AlertDialog(
             onDismissRequest = { viewModel.clearError() },
             title = { Text(stringResource(R.string.label_action_failure)) },
-            text = { Text(stringResource(R.string.msg_error_see_log)) },
+            text = { Text(message) },
             confirmButton = { TextButton(onClick = { viewModel.clearError() }) { Text(stringResource(R.string.label_confirm)) } },
         )
     }
