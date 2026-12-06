@@ -2,10 +2,6 @@
 
 离线运行的 ESP32 系列固件烧录工具。纯 Kotlin + Jetpack Compose，无后端、无网络权限、无第三方遥测。
 
-## 安装
-
-从 [Releases](https://github.com/icenfn/ESPhub/releases) 下载 `ESPhub-0.1.1-release.apk` 直接安装。
-
 ## 项目信息
 
 | 项 | 值 |
@@ -78,7 +74,7 @@ keystore/            固定签名
 
 ## 许可证
 
-本项目采用 **Apache-2.0 与 MIT 双许可**：任选其一使用。
+本项目采用 **Apache-2.0 与 MIT 双许可**
 
 - SPDX 标识：`Apache-2.0 OR MIT`
 - 许可证全文：[LICENSE](./LICENSE)
