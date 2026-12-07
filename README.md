@@ -7,7 +7,7 @@
 | 项 | 值 |
 | --- | --- |
 | 包名 | `io.esphub.app` |
-| 版本 | 0.1.1（versionCode 2） |
+| 版本 | 0.1.3（versionCode 4） |
 | minSdk / targetSdk / compileSdk | 27 / 36 / 36 |
 | 界面语言 | 英文（默认）+ 简体中文，随系统切换 |
 | 许可 | Apache-2.0 OR MIT |

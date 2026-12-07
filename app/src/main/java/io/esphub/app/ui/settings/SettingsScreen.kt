@@ -60,7 +60,7 @@ fun SettingsScreen(
     var aboutPage by remember { mutableStateOf(-1) }
 
     val versionName = remember {
-        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.1" }.getOrDefault("0.1.1")
+        runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.3" }.getOrDefault("0.1.3")
     }
     val versionCode = remember {
         runCatching {

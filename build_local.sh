@@ -16,5 +16,5 @@ grep -v "^org.gradle.java.home\|^org.gradle.jvmargs" gradle.properties >> gradle
 mv gradle.properties.tmp gradle.properties
 gradle --no-daemon --console=plain --max-workers=1 "$@"
 mkdir -p "$SRC/deliver"
-cp -f "$BD/app/build/outputs/apk/release/app-release.apk" "$SRC/deliver/ESPhub-0.1.1-release.apk"
+cp -f "$BD/app/build/outputs/apk/release/app-release.apk" "$SRC/deliver/ESPhub-0.1.3-release.apk"
 ls -la "$SRC/deliver"
