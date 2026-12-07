@@ -176,7 +176,7 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
             return
         }
         viewModelScope.launch {
-            _state.update { it.copy(busy = true, error = null, logs = emptyList(), logsFailed = false, status = FlashStatus.Stage(FlashStage.Preparing, 0, "准备连接")) }
+            _state.update { it.copy(busy = true, error = null, logs = emptyList(), status = FlashStatus.Stage(FlashStage.Preparing, 0, "准备连接")) }
                         try {
                 SerialPortCoordinator.requestPort("flash-$deviceId", SerialPortCoordinator.PortOccupant.Flasher) {
                     val f = EspFlasher(getApplication(), usbManager) { st -> applyStatus(st) }
@@ -229,7 +229,7 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
                 val reason = t.message ?: "烧录失败"
                 appendLog("流程中断，可复制上面的日志")
                 ErrorLogStore.log(getApplication(), Level.Error, "烧录失败", reason, t)
-                _state.update { it.copy(error = reason, logsFailed = true, status = FlashStatus.Error(FlashStage.Failed, reason)) }
+                _state.update { it.copy(error = reason, status = FlashStatus.Error(FlashStage.Failed, reason)) }
             } finally {
                 flasher = null
                 _state.update { it.copy(busy = false, connected = false) }
@@ -282,7 +282,7 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
                 it.copy(status = status, progress = 100, stageLabel = stageCn(status.stage), message = status.message)
             }
             is FlashStatus.Error -> _state.update {
-                it.copy(status = status, stageLabel = "失败", logsFailed = true, message = status.message, error = status.message)
+                it.copy(status = status, stageLabel = "失败", message = status.message, error = status.message)
             }
             FlashStatus.Idle -> _state.update { it.copy(status = FlashStatus.Idle, progress = 0) }
         }

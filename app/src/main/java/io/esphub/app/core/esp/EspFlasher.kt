@@ -37,6 +37,8 @@ class EspFlasher(
 
     private var chip: Chip? = null
     private var stubActive = false
+    // open() 用 115200 与 ROM 握手，成功后再切到用户选择的波特率；ROM 下载模式不认其它波特率
+    private var desiredBaudRate = 115200
     private var baudRate = 115200
     private var writeSize = ROM_WRITE_SIZE
     private var nativeUsb = false
@@ -68,9 +70,11 @@ class EspFlasher(
         val p = driver.ports.getOrNull(portIndex) ?: fail("未找到端口 $portIndex")
         val connection = usbManager.openDevice(driver.device)
             ?: fail("无法打开 USB 设备（可能未授予权限）")
+        desiredBaudRate = baudRate
         try {
             p.open(connection)
-            p.setParameters(baudRate, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
+            // ROM 下载模式只认 115200，先用它握手；连上后再切到用户选的波特率（见 connect()）
+            p.setParameters(ROM_BAUD, 8, UsbSerialPort.STOPBITS_1, UsbSerialPort.PARITY_NONE)
             p.dtr = false
             p.rts = false
         } catch (t: Throwable) {
@@ -79,7 +83,7 @@ class EspFlasher(
         }
         port = p
         nativeUsb = driver.device.vendorId == 0x303A
-        this.baudRate = baudRate
+        this.baudRate = ROM_BAUD
         writeSize = ROM_WRITE_SIZE
         stubActive = false
         chip = null
@@ -153,6 +157,8 @@ class EspFlasher(
             status(FlashStage.Handshaking, 100, "使用兼容模式")
         }
         if (detected == null) fail("无法识别芯片型号，请在设置里手动选择")
+        // 握手已在 115200 完成，现在切到用户选择的波特率；高速与兼容模式的 ROM 都认这条命令
+        if (desiredBaudRate != baudRate) changeBaud(desiredBaudRate)
     }
 
     /** stub 块大小上限：原生 USB 桥一次传不了 0x4000，压到 0x800 才不会丢帧。 */
@@ -680,6 +686,7 @@ class EspFlasher(
         const val CMD_ERASE_REGION = 0xD1
         const val CMD_READ_FLASH = 0xD2
 
+        private const val ROM_BAUD = 115200
         private const val ROM_WRITE_SIZE = 0x400
         private const val STUB_WRITE_SIZE = 0x4000
         private const val RAM_BLOCK = 0x1800
