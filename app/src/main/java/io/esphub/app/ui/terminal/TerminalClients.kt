@@ -73,7 +73,7 @@ class EsphubTerminalClient(
 
     override fun onCopyTextToClipboard(session: TerminalSession?, text: String?) {
         val manager = appContext.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-        manager.primaryClip = android.content.ClipData.newPlainText("esphub-terminal", text.orEmpty())
+        manager.setPrimaryClip(android.content.ClipData.newPlainText("esphub-terminal", text.orEmpty()))
     }
 
     override fun onPasteTextFromClipboard(session: TerminalSession?) {

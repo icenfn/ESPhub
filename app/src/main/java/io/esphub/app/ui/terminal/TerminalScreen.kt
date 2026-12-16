@@ -21,6 +21,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -105,7 +107,7 @@ fun TerminalScreen(onBack: () -> Unit) {
                 restartTick++
             }) {
                 Icon(
-                    androidx.compose.material.icons.Icons.Filled.Refresh,
+                    Icons.Filled.Refresh,
                     contentDescription = stringResource(R.string.terminal_restart),
                 )
             }
@@ -256,7 +258,7 @@ private fun KeyBar(
     ) {
         // A/B/C/D 对应终端的上/下/右/左 CSI 序列。
         listOf("↑" to "A", "↓" to "B", "→" to "C", "←" to "D").forEach { (label, code) ->
-            KeyButton(label) { onArrow(code) }
+            KeyButton(label, onClick = { onArrow(code) })
         }
         KeyButton("Esc", onEsc)
         KeyButton("Tab", onTab)
