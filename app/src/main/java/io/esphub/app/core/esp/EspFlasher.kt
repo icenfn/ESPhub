@@ -372,6 +372,9 @@ class EspFlasher(
      */
     suspend fun flash(firmware: FirmwareImage, config: FlashConfig) = withContext(Dispatchers.IO) {
         val target = chip ?: fail("尚未识别芯片，无法烧录")
+        firmware.segments.firstOrNull { it.address < 0 || it.address % FLASH_SECTOR_SIZE != 0L }?.let {
+            fail("烧录地址必须是非负的 4 KB 扇区对齐地址：${it.name} @ 0x${it.address.toString(16)}")
+        }
         if (config.baudRate != baudRate) changeBaud(config.baudRate)
         // 不管跑不跑 stub，都要先挂上 SPI flash，否则后面的写入命令没人应答
         spiAttach()
@@ -428,10 +431,9 @@ class EspFlasher(
 
     private fun writeSegment(data: ByteArray, offset: Long, allowCompress: Boolean): Boolean {
         if (data.isEmpty()) return false
-        val over = (offset % FLASH_SECTOR_SIZE).toInt()
-        val payload = if (over == 0) data else ByteArray(over) { 0xFF.toByte() } + data
-        val address = offset - over
-        val eraseSize = roundUp(over + payload.size, FLASH_SECTOR_SIZE.toInt())
+        val payload = data
+        val address = offset
+        val eraseSize = roundUp(payload.size, FLASH_SECTOR_SIZE.toInt())
 
         if (segmentAlreadyFlashed(payload, address)) {
             status(FlashStage.Writing, progressBase + progressSpan, "0x${address.toString(16)} 内容未变化，跳过写入")
@@ -487,10 +489,7 @@ class EspFlasher(
         return true
     }
 
-    /**
-     * 校验刚写完的这一段。不吞错误——校验开着就是要它说话；
-     * 但摘要不一致只记告警：数据块芯片都回过成功，直接中止会让人连"板子能不能跑起来"都验证不了。
-     */
+    /** 校验刚写完的这一段；摘要不一致时中止并报告失败，避免把损坏的写入报成成功。 */
     private fun verifySegment(data: ByteArray, address: Long) {
         val body = checkCommand(
             "SPI_FLASH_MD5", CMD_SPI_FLASH_MD5,
@@ -500,7 +499,7 @@ class EspFlasher(
         val expect = md5Hex(data)
         val actual = md5Hex(body.copyOfRange(0, minOf(16, body.size)))
         if (expect != actual) {
-            status(FlashStage.Verifying, progressBase + progressSpan, "0x${address.toString(16)} 校验不一致：期望 $expect，芯片 $actual")
+            fail("0x${address.toString(16)} 校验不一致：期望 $expect，芯片 $actual")
         }
     }
 

@@ -128,7 +128,7 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
                 val address = when (kind) {
                     FirmwareKind.Bootloader -> 0x0L
                     FirmwareKind.PartitionTable -> 0x8000L
-                    FirmwareKind.OtaData -> 0xE000L
+                    FirmwareKind.OtaData -> 0xD000L
                     FirmwareKind.App -> 0x10000L
                     FirmwareKind.Factory -> 0x0L
                     else -> 0x0L
@@ -215,15 +215,15 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
                         )
                         f.flash(image, config)
                     }
-                    f.close()
                     if (lastError != null) _state.update { it.copy(error = lastError) }
                 }
             } catch (t: Throwable) {
                 val reason = t.message ?: "烧录失败"
                 appendLog("流程中断，可复制上面的日志")
-                ErrorLogStore.log(getApplication(), Level.Error, "烧录失败", reason, t)
+                ErrorLogStore.log(getApplication(), Level.Error, "Firmware flashing", reason, t)
                 _state.update { it.copy(error = reason, status = FlashStatus.Error(FlashStage.Failed, reason)) }
             } finally {
+                flasher?.close()
                 flasher = null
                 _state.update { it.copy(busy = false, connected = false) }
             }

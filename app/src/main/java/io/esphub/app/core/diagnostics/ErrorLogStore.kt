@@ -4,14 +4,16 @@ import android.content.Context
 import java.io.File
 import java.io.PrintWriter
 import java.io.StringWriter
-import java.text.SimpleDateFormat
-import java.util.Date
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+import java.util.UUID
 
-/** 记录级别：闪退来自未捕获异常，错误来自可恢复的操作失败。 */
-enum class Level(val label: String, val tag: String) {
-    Error("错误", "error"),
-    Fatal("闪退", "fatal"),
+/** 应用侧严重程度分类；异常对象本身不提供 ERROR/FATAL 级别。 */
+enum class Level(val value: String, val fileTag: String) {
+    Error("ERROR", "error"),
+    Fatal("FATAL", "fatal"),
 }
 
 data class ErrorEntry(
@@ -29,7 +31,9 @@ data class ErrorEntry(
 object ErrorLogStore {
     private const val MAX_FILES = 100
     private const val MAX_STACK = 20_000
-    private val timeFmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+    private val timeFmt = DateTimeFormatter
+        .ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSSXXX", Locale.US)
+        .withZone(ZoneId.systemDefault())
 
     private fun dir(context: Context): File =
         File(context.filesDir, "error_logs").apply { runCatching { mkdirs() } }
@@ -40,7 +44,7 @@ object ErrorLogStore {
             Thread.setDefaultUncaughtExceptionHandler { thread, error ->
                 log(
                     context, Level.Fatal,
-                    "未捕获异常（线程 ${thread.name}）",
+                    "Uncaught exception on thread ${thread.name}",
                     error.message ?: error.javaClass.simpleName, error,
                 )
                 previous?.uncaughtException(thread, error)
@@ -57,22 +61,24 @@ object ErrorLogStore {
                 sw.toString().take(MAX_STACK)
             }.orEmpty()
             val body = buildString {
-                appendLine("时间: ${timeFmt.format(Date(millis))}")
+                appendLine("Timestamp: ${timeFmt.format(Instant.ofEpochMilli(millis))}")
                 runCatching {
                     val pi = context.packageManager.getPackageInfo(context.packageName, 0)
-                    appendLine("应用: ${pi.versionName} (${pi.longVersionCode})")
+                    appendLine("App: ${pi.versionName} (${pi.longVersionCode})")
                 }
-                appendLine("机型: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
-                appendLine("系统: Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
-                appendLine("级别: ${level.label}")
-                appendLine("场景: $scene")
-                appendLine("信息: $message")
+                appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}")
+                appendLine("OS: Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+                appendLine("Level: ${level.value}")
+                appendLine("Level source: Application classification")
+                appendLine("Scene: $scene")
+                appendLine("Message: $message")
+                throwable?.let { appendLine("Exception: ${it.javaClass.name}") }
                 if (stack.isNotEmpty()) {
-                    appendLine("---- 堆栈 ----")
+                    appendLine("Stack trace:")
                     append(stack)
                 }
             }
-            File(dir(context), "${millis}_${level.tag}.log").writeText(body)
+            File(dir(context), "${millis}_${level.fileTag}_${UUID.randomUUID()}.log").writeText(body)
             trim(context)
         }
     }
@@ -86,23 +92,28 @@ object ErrorLogStore {
         val out = ArrayList<ErrorEntry>()
         dir(context).listFiles()?.sortedByDescending { it.name }?.forEach { f ->
             runCatching {
-                var level = ""
-                var scene = ""
-                var message = ""
+                val fields = LinkedHashMap<String, String>()
                 f.bufferedReader().use { r ->
-                    repeat(4) {
-                        val line = r.readLine() ?: return@use
-                        when {
-                            line.startsWith("级别:") -> level = line.substringAfter(":").trim()
-                            line.startsWith("场景:") -> scene = line.substringAfter(":").trim()
-                            line.startsWith("信息:") -> message = line.substringAfter(":").trim()
+                    r.lineSequence().forEach { line ->
+                        val separator = line.indexOf(':')
+                        if (separator <= 0) return@forEach
+                        val key = line.substring(0, separator).trim()
+                        val value = line.substring(separator + 1).trim()
+                        val normalizedKey = when (key) {
+                            "级别" -> "Level"
+                            "场景" -> "Scene"
+                            "信息" -> "Message"
+                            else -> key
                         }
+                        fields[normalizedKey] = value
                     }
                 }
                 out += ErrorEntry(
                     f.name,
                     f.name.substringBefore("_").toLongOrNull() ?: f.lastModified(),
-                    level, scene, message,
+                    fields["Level"] ?: "",
+                    fields["Scene"] ?: "",
+                    fields["Message"] ?: "",
                 )
             }
         }
@@ -110,7 +121,7 @@ object ErrorLogStore {
     }.getOrDefault(emptyList())
 
     fun read(context: Context, name: String): String =
-        runCatching { File(dir(context), name).readText() }.getOrDefault("无法读取日志文件：$name")
+        runCatching { File(dir(context), name).readText() }.getOrDefault("Unable to read log file: $name")
 
     fun delete(context: Context, name: String) { runCatching { File(dir(context), name).delete() } }
 

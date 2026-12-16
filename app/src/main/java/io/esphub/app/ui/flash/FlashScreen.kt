@@ -259,17 +259,24 @@ private fun AddressDialog(file: FirmwareFile, onDismiss: () -> Unit, onApply: (L
                 Text(file.name, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 OutlinedTextField(
                     value = text,
-                    onValueChange = { text = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' } },
+                    onValueChange = {
+                        text = it.filter { c -> c.isDigit() || c in 'a'..'f' || c in 'A'..'F' }
+                        invalid = false
+                    },
                     label = { Text(stringResource(R.string.label_address_hex)) },
                     singleLine = true,
                     isError = invalid,
+                    supportingText = if (invalid) ({ Text(stringResource(R.string.msg_invalid_flash_address)) }) else null,
                     keyboardOptions = HexInputKeyboard,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ADDRESS_PRESETS.forEach { preset ->
                         Surface(
-                            onClick = { text = preset.toString(16) },
+                            onClick = {
+                                text = preset.toString(16)
+                                invalid = false
+                            },
                             shape = CircleShape,
                             border = BorderStroke(
                                 1.dp,
@@ -290,7 +297,7 @@ private fun AddressDialog(file: FirmwareFile, onDismiss: () -> Unit, onApply: (L
         confirmButton = {
             TextButton(onClick = {
                 val value = text.toLongOrNull(16)
-                if (value == null || value < 0 || value > 0x1F_FF_FF_FF) {
+                if (value == null || value > 0x1F_FF_FF_FF || value % 0x1000L != 0L) {
                     invalid = true
                 } else {
                     onApply(value)

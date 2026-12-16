@@ -64,8 +64,13 @@ class EspJtagSerialDriver(private val device: UsbDevice) : UsbSerialDriver {
 
         override fun open(connection: UsbDeviceConnection) {
             if (open) return
-            if (!connection.claimInterface(iface, true)) {
-                throw IOException("接口 ${iface.id} 被其他应用占用，无法认领")
+            try {
+                if (!connection.claimInterface(iface, true)) {
+                    throw IOException("接口 ${iface.id} 被其他应用占用，无法认领")
+                }
+            } catch (t: Throwable) {
+                runCatching { connection.close() }
+                throw t
             }
             this.connection = connection
             open = true
@@ -74,6 +79,7 @@ class EspJtagSerialDriver(private val device: UsbDevice) : UsbSerialDriver {
         override fun close() {
             val c = connection ?: return
             runCatching { c.releaseInterface(iface) }
+            runCatching { c.close() }
             connection = null
             open = false
         }

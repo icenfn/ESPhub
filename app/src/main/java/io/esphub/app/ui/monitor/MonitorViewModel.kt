@@ -179,7 +179,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
             } catch (t: PortOccupiedException) {
                 _state.update { it.copy(snackbar = "串口被其他功能占用：${t.message ?: ""}") }
             } catch (t: Throwable) {
-                ErrorLogStore.log(getApplication(), Level.Error, "监视器异常", t.message ?: "监视器连接失败", t)
+                ErrorLogStore.log(getApplication(), Level.Error, "Serial monitor", t.message ?: "Serial monitor connection failed", t)
                 _state.update { it.copy(snackbar = t.message) }
             }
         }

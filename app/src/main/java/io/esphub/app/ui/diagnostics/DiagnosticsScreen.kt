@@ -68,7 +68,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     var testDialog by remember { mutableStateOf(false) }
     var detail by remember { mutableStateOf("") }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val fmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()) }
+    val fmt = remember { SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US) }
 
     LaunchedEffect(Unit) { entries = ErrorLogStore.list(context) }
 
@@ -89,7 +89,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                         Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.label_refresh))
                     }
                     IconButton(onClick = { testDialog = true }) {
-                        Icon(Icons.Filled.BugReport, contentDescription = stringResource(R.string.label_test_crash))
+                        Icon(Icons.Filled.BugReport, contentDescription = stringResource(R.string.label_test_log))
                     }
                     IconButton(onClick = { confirmClear = true }) {
                         Icon(Icons.Filled.DeleteSweep, contentDescription = stringResource(R.string.label_clear_logs))
@@ -123,6 +123,10 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                     }
                 }
             } else {
+                Text(
+                    "${stringResource(R.string.label_recent_logs)} (${entries.size})",
+                    style = MaterialTheme.typography.titleSmall,
+                )
                 SectionCard {
                     entries.forEachIndexed { index, entry ->
                         Row(
@@ -134,7 +138,7 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
                         ) {
                             Surface(
                                 shape = MaterialTheme.shapes.small,
-                                color = if (entry.level == Level.Fatal.label) MaterialTheme.colorScheme.errorContainer
+                                color = if (entry.level == Level.Fatal.value || entry.level == "闪退") MaterialTheme.colorScheme.errorContainer
                                 else MaterialTheme.colorScheme.tertiaryContainer,
                             ) {
                                 Text(
@@ -204,13 +208,13 @@ fun DiagnosticsScreen(onBack: () -> Unit) {
     if (testDialog) {
         androidx.compose.material3.AlertDialog(
             onDismissRequest = { testDialog = false },
-            title = { Text(stringResource(R.string.label_test_crash)) },
-            text = { Text(stringResource(R.string.msg_test_crash_confirm)) },
+            title = { Text(stringResource(R.string.label_test_log)) },
+            text = { Text(stringResource(R.string.msg_test_log_confirm)) },
             confirmButton = {
                 Button(onClick = {
                     testDialog = false
-                    ErrorLogStore.log(context, Level.Error, "自检", "测试按钮写入的一条普通错误记录。")
-                    throw IllegalStateException("ESPhub 诊断测试崩溃")
+                    ErrorLogStore.log(context, io.esphub.app.core.diagnostics.Level.Error, "Diagnostics self-test", "Test log entry created by the user.")
+                    entries = ErrorLogStore.list(context)
                 }) { Text(stringResource(R.string.label_confirm)) }
             },
             dismissButton = { TextButton(onClick = { testDialog = false }) { Text(stringResource(R.string.label_cancel)) } },
