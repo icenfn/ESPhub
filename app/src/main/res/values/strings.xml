@@ -48,7 +48,7 @@
     <string name="label_chip_model">芯片型号</string>
     <string name="label_licenses">开源许可</string>
     <string name="label_privacy">隐私协议</string>
-    <string name="msg_privacy_body">ESPhub 默认完全在本机运行。仅当您主动安装 Linux 终端时，才会联网下载官方 Ubuntu Base；串口与烧录数据始终留在设备内。应用不采集使用数据，也不展示广告。</string>
+    <string name="msg_privacy_body">ESPhub 完全在本机运行：应用没有网络权限，不采集使用数据，也不展示广告。固件文件与烧录日志都不会离开你的设备。</string>
     <string name="msg_version_body">版本 %1$s（构建 %2$s）</string>
     <string name="msg_version_subtitle">版本与构建信息</string>
     <string name="msg_licenses_subtitle">本应用使用的第三方组件</string>
@@ -96,19 +96,4 @@
     <string name="label_open_project">打开项目主页</string>
     <string name="label_test_log">写入测试日志</string>
     <string name="msg_test_log_confirm">仅写入一条测试错误日志，不会让应用崩溃或重启。</string>
-
-    <!-- 内嵌 Linux 终端 -->
-    <string name="label_terminal">Linux 终端</string>
-    <string name="msg_terminal_subtitle">安装 Ubuntu Base 并在本机运行 shell</string>
-    <string name="terminal_install_title">安装 Linux 环境</string>
-    <string name="terminal_install_message">终端需要下载官方 Ubuntu Base rootfs（约 %1$s）。下载仅用于本机运行，不会上传任何数据。是否现在安装？</string>
-    <string name="terminal_installing">正在安装 Linux 环境</string>
-    <string name="terminal_install_done">Linux 环境已就绪</string>
-    <string name="terminal_install_channel">Linux 环境安装</string>
-    <string name="terminal_install_notification_title">正在安装 Linux 环境</string>
-    <string name="terminal_waiting">正在准备终端…</string>
-    <string name="terminal_restart">重启终端</string>
-    <string name="terminal_session_ended">终端已退出</string>
-    <string name="terminal_session_ended_message">shell 进程已结束，可重启终端或返回上一页。</string>
-    <string name="label_retry">重试</string>
 </resources>

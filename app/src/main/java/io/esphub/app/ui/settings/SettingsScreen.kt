@@ -53,7 +53,6 @@ fun SettingsScreen(
     onAutoReset: (Boolean) -> Unit,
     onOpenDiagnostics: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
-    onOpenTerminal: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var themeDialog by remember { mutableStateOf(false) }
@@ -97,10 +96,6 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.msg_auto_reset_subtitle),
                 checked = settings.resetStrategy != "No",
             ) { onAutoReset(it) }
-            ActionRow(
-                label = stringResource(R.string.label_terminal),
-                subtitle = stringResource(R.string.msg_terminal_subtitle),
-            ) { onOpenTerminal() }
         }
 
         GroupHeader(stringResource(R.string.label_about))
