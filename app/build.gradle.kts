@@ -92,6 +92,13 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
 
+    // 内嵌 Linux 终端：Termux 终端模拟器（terminal-view / terminal-emulator 为 Apache-2.0）。
+    implementation("com.termux.termux-app:terminal-view:0.118.0")
+    // JitPack 构建 terminal-view 时传递引入 guava，需空实现避免与 AndroidX 冲突。
+    implementation("com.google.guava:listenablefuture:9999.0-empty-to-avoid-conflict-with-guava")
+    // 解压官方 ubuntu-base tarball。
+    implementation("org.apache.commons:commons-compress:1.27.1")
+
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("uk.uuid.slf4j:slf4j-android:2.0.20-0")
 }

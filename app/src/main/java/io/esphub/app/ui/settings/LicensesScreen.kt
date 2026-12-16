@@ -41,6 +41,10 @@ private val DEPENDENCIES = listOf(
     Dependency("Kotlin 标准库", "Apache-2.0", "语言运行时", "https://github.com/JetBrains/kotlin"),
     Dependency("usb-serial-for-android", "MIT", "USB 串口通信", "https://github.com/mik3y/usb-serial-for-android"),
     Dependency("esptool（烧录高速组件）", "GPL-2.0-or-later", "芯片高速烧录组件", "https://github.com/espressif/esptool"),
+    Dependency("Termux terminal-view / terminal-emulator", "Apache-2.0", "终端模拟器与 PTY", "https://github.com/termux/termux-app"),
+    Dependency("PRoot", "GPL-2.0", "无 root 用户态 chroot", "https://github.com/proot-me/proot"),
+    Dependency("Apache Commons Compress", "Apache-2.0", "解压 Ubuntu Base tarball", "https://commons.apache.org/proper/commons-compress/"),
+    Dependency("Ubuntu Base", "Ubuntu 许可", "终端 rootfs（用户端下载）", "https://cdimage.ubuntu.com/ubuntu-base/"),
 )
 
 /** 开源许可页：逐行列表展示，点一行打开对应项目主页。 */

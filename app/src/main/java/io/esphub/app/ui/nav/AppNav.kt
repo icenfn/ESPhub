@@ -46,6 +46,7 @@ import io.esphub.app.ui.monitor.MonitorScreen
 import io.esphub.app.ui.monitor.MonitorViewModel
 import io.esphub.app.ui.settings.LicensesScreen
 import io.esphub.app.ui.settings.SettingsScreen
+import io.esphub.app.ui.terminal.TerminalScreen
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 
@@ -62,6 +63,7 @@ private sealed interface AppRoute : NavKey {
     @Serializable data object Options : AppRoute
     @Serializable data object Diagnostics : AppRoute
     @Serializable data object Licenses : AppRoute
+    @Serializable data object Terminal : AppRoute
 }
 
 @Composable
@@ -94,6 +96,7 @@ fun AppNav(settingsRepository: SettingsRepository) {
                         onAutoReset = { scope.launch { settingsRepository.setResetStrategy(if (it) "Classic" else "No") } },
                         onOpenDiagnostics = { backStack.add(AppRoute.Diagnostics) },
                         onOpenLicenses = { backStack.add(AppRoute.Licenses) },
+                        onOpenTerminal = { backStack.add(AppRoute.Terminal) },
                     )
                 }
             }
@@ -105,6 +108,9 @@ fun AppNav(settingsRepository: SettingsRepository) {
                 SubScreen(titleRes = R.string.label_licenses, onBack = back) { modifier ->
                     LicensesScreen(modifier = modifier)
                 }
+            }
+            entry(AppRoute.Terminal) {
+                TerminalScreen(onBack = back)
             }
         },
     )
