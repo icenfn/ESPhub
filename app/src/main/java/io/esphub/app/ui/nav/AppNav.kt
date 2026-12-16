@@ -31,9 +31,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.rememberNavController
+import androidx.navigation3.runtime.NavKey
+import androidx.navigation3.runtime.entry
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
+import androidx.navigation3.ui.NavDisplay
 import io.esphub.app.R
 import io.esphub.app.data.prefs.AppSettings
 import io.esphub.app.data.prefs.SettingsRepository
@@ -45,6 +48,7 @@ import io.esphub.app.ui.monitor.MonitorViewModel
 import io.esphub.app.ui.settings.LicensesScreen
 import io.esphub.app.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 
 private data class MainDestination(val labelRes: Int, val icon: ImageVector)
 
@@ -53,14 +57,17 @@ private val MainDestinations = listOf(
     MainDestination(R.string.label_monitor, Icons.Filled.Terminal),
 )
 
-private const val HOME_ROUTE = "home"
-private const val OPTIONS_ROUTE = "options"
-private const val DIAGNOSTICS_ROUTE = "diagnostics"
-private const val LICENSES_ROUTE = "licenses"
+@Serializable
+private sealed interface AppRoute : NavKey {
+    @Serializable data object Home : AppRoute
+    @Serializable data object Options : AppRoute
+    @Serializable data object Diagnostics : AppRoute
+    @Serializable data object Licenses : AppRoute
+}
 
 @Composable
 fun AppNav(settingsRepository: SettingsRepository) {
-    val navController = rememberNavController()
+    val backStack = rememberNavBackStack(AppRoute.Home)
     val scope = rememberCoroutineScope()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
 
@@ -68,35 +75,40 @@ fun AppNav(settingsRepository: SettingsRepository) {
     val flashViewModel: FlashViewModel = viewModel()
     val monitorViewModel: MonitorViewModel = viewModel()
 
-    val back: () -> Unit = { navController.popBackStack() }
+    val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
 
-    NavHost(navController = navController, startDestination = HOME_ROUTE) {
-        composable(HOME_ROUTE) {
-            HomeScreen(flashViewModel, monitorViewModel, onOpenSettings = { navController.navigate(OPTIONS_ROUTE) })
-        }
-        composable(OPTIONS_ROUTE) {
-            SubScreen(titleRes = R.string.label_options, onBack = back) { modifier ->
-                SettingsScreen(
-                    modifier = modifier,
-                    settings = settings,
-                    onThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } },
-                    onAccentKey = { scope.launch { settingsRepository.setAccentKey(it) } },
-                    onAutoReset = { scope.launch { settingsRepository.setResetStrategy(if (it) "Classic" else "No") } },
-                    onOpenDiagnostics = { navController.navigate(DIAGNOSTICS_ROUTE) },
-                    onOpenLicenses = { navController.navigate(LICENSES_ROUTE) },
-                )
+    NavDisplay(
+        backStack = backStack,
+        onBack = back,
+        entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+        entryProvider = entryProvider {
+            entry<AppRoute.Home> {
+                HomeScreen(flashViewModel, monitorViewModel, onOpenSettings = { backStack.add(AppRoute.Options) })
             }
-        }
-        composable(DIAGNOSTICS_ROUTE) {
-            // 这一页自带标题栏，动作按钮放在 actions 里
-            DiagnosticsScreen(onBack = back)
-        }
-        composable(LICENSES_ROUTE) {
-            SubScreen(titleRes = R.string.label_licenses, onBack = back) { modifier ->
-                LicensesScreen(modifier = modifier)
+            entry<AppRoute.Options> {
+                SubScreen(titleRes = R.string.label_options, onBack = back) { modifier ->
+                    SettingsScreen(
+                        modifier = modifier,
+                        settings = settings,
+                        onThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } },
+                        onAccentKey = { scope.launch { settingsRepository.setAccentKey(it) } },
+                        onAutoReset = { scope.launch { settingsRepository.setResetStrategy(if (it) "Classic" else "No") } },
+                        onOpenDiagnostics = { backStack.add(AppRoute.Diagnostics) },
+                        onOpenLicenses = { backStack.add(AppRoute.Licenses) },
+                    )
+                }
             }
-        }
-    }
+            entry<AppRoute.Diagnostics> {
+                // 诊断页自带标题栏，刷新、自检和清空操作放在栏内。
+                DiagnosticsScreen(onBack = back)
+            }
+            entry<AppRoute.Licenses> {
+                SubScreen(titleRes = R.string.label_licenses, onBack = back) { modifier ->
+                    LicensesScreen(modifier = modifier)
+                }
+            }
+        },
+    )
 }
 
 /** 主页脚手架：标题栏 + 底部导航 + 两个可左右滑动的功能页。 */

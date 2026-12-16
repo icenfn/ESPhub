@@ -2,6 +2,7 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
 }
 
@@ -27,9 +28,6 @@ android {
         vectorDrawables { useSupportLibrary = true }
     }
 
-    // CI 使用的固定签名：密钥库随仓库提交（keystore/esphub-debug.jks），
-    // 这样每次构建、每台机器产出的 APK 签名指纹完全一致，可直接覆盖安装同包名的旧版本。
-    // 注意：这是"开发/自用分发"用途的固定密钥，不要用于上架任何商店。
     signingConfigs {
         create("ci") {
             storeFile = rootProject.file("keystore/esphub-debug.jks")
@@ -76,14 +74,15 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.material3:material3")
-    // 图标统一使用 Material Icons 开源图标集（Apache-2.0），不再自绘
     implementation("androidx.compose.material:material-icons-extended:1.7.8")
 
     implementation("androidx.core:core-ktx:1.18.0")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.10.0")
-    implementation("androidx.navigation:navigation-compose:2.9.8")
+    implementation("androidx.navigation3:navigation3-runtime:1.2.2")
+    implementation("androidx.navigation3:navigation3-ui:1.2.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-serialization-core:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
     implementation("androidx.room:room-runtime:2.8.5")
@@ -93,7 +92,6 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
 
-    // 日志：使用 slf4j-api + slf4j-android
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("uk.uuid.slf4j:slf4j-android:2.0.20-0")
 }

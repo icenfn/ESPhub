@@ -31,12 +31,13 @@ private data class Dependency(val name: String, val license: String, val usage: 
 
 private val DEPENDENCIES = listOf(
     Dependency("Jetpack Compose / Material 3", "Apache-2.0", "界面框架与组件", "https://developer.android.com/jetpack/androidx"),
-    Dependency("androidx.navigation", "Apache-2.0", "页面导航", "https://developer.android.com/jetpack/androidx/releases/navigation"),
+    Dependency("AndroidX Navigation 3 (runtime / UI)", "Apache-2.0", "Compose 页面导航", "https://developer.android.com/jetpack/androidx/releases/navigation3"),
     Dependency("androidx-lifecycle", "Apache-2.0", "生命周期与 ViewModel", "https://developer.android.com/jetpack/androidx/releases"),
     Dependency("androidx-room", "Apache-2.0", "本地数据库", "https://developer.android.com/training/data-storage/room"),
     Dependency("androidx-datastore", "Apache-2.0", "设置持久化", "https://developer.android.com/topic/libraries/datastore"),
     Dependency("androidx.compose.material.icons", "Apache-2.0", "应用内图标", "https://developer.android.com/develop/ui/compose/graphics/icons"),
     Dependency("kotlinx-coroutines", "Apache-2.0", "异步与并发", "https://github.com/Kotlin/kotlinx.coroutines"),
+    Dependency("kotlinx.serialization", "Apache-2.0", "导航状态序列化", "https://github.com/Kotlin/kotlinx.serialization"),
     Dependency("Kotlin 标准库", "Apache-2.0", "语言运行时", "https://github.com/JetBrains/kotlin"),
     Dependency("usb-serial-for-android", "MIT", "USB 串口通信", "https://github.com/mik3y/usb-serial-for-android"),
     Dependency("esptool（烧录高速组件）", "GPL-2.0-or-later", "芯片高速烧录组件", "https://github.com/espressif/esptool"),
