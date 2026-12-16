@@ -32,7 +32,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.entry
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
@@ -82,10 +81,10 @@ fun AppNav(settingsRepository: SettingsRepository) {
         onBack = back,
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
         entryProvider = entryProvider {
-            entry<AppRoute.Home> {
+            entry(AppRoute.Home) {
                 HomeScreen(flashViewModel, monitorViewModel, onOpenSettings = { backStack.add(AppRoute.Options) })
             }
-            entry<AppRoute.Options> {
+            entry(AppRoute.Options) {
                 SubScreen(titleRes = R.string.label_options, onBack = back) { modifier ->
                     SettingsScreen(
                         modifier = modifier,
@@ -98,11 +97,11 @@ fun AppNav(settingsRepository: SettingsRepository) {
                     )
                 }
             }
-            entry<AppRoute.Diagnostics> {
+            entry(AppRoute.Diagnostics) {
                 // 诊断页自带标题栏，刷新、自检和清空操作放在栏内。
                 DiagnosticsScreen(onBack = back)
             }
-            entry<AppRoute.Licenses> {
+            entry(AppRoute.Licenses) {
                 SubScreen(titleRes = R.string.label_licenses, onBack = back) { modifier ->
                     LicensesScreen(modifier = modifier)
                 }
