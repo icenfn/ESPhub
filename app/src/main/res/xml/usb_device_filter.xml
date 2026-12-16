@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CP210x / CH34x / FTDI / CDC-ACM / ESP32-S3 built-in USB-Serial-JTAG -->
+    <usb-device vendor-id="4292" />   <!-- 0x10C4 Silicon Labs -->
+    <usb-device vendor-id="6790" />   <!-- 0x1A86 QinHeng CH34x -->
+    <usb-device vendor-id="1027" />   <!-- 0x0403 FTDI -->
+    <usb-device vendor-id="11914" />  <!-- 0x2E8A Raspberry Pi / pico -->
+    <usb-device vendor-id="12346" />  <!-- 0x303A Espressif -->
+    <usb-device vendor-id="9025" />   <!-- 0x2341 Arduino -->
+</resources>
