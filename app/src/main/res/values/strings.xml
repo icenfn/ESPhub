@@ -48,7 +48,7 @@
     <string name="label_chip_model">芯片型号</string>
     <string name="label_licenses">开源许可</string>
     <string name="label_privacy">隐私协议</string>
-    <string name="msg_privacy_body">ESPhub 完全在本机运行：应用没有网络权限，不采集使用数据，也不展示广告。固件文件与烧录日志都不会离开你的设备。</string>
+    <string name="msg_privacy_body">ESPhub 在本机处理固件和烧录日志，不采集使用数据，也不展示广告。只有在你打开 Linux 终端并确认安装时，应用才会从你选择的 Ubuntu 官方站点或镜像下载 Ubuntu Base。</string>
     <string name="msg_version_body">版本 %1$s（构建 %2$s）</string>
     <string name="msg_version_subtitle">版本与构建信息</string>
     <string name="msg_licenses_subtitle">本应用使用的第三方组件</string>
@@ -96,4 +96,8 @@
     <string name="label_open_project">打开项目主页</string>
     <string name="label_test_log">写入测试日志</string>
     <string name="msg_test_log_confirm">仅写入一条测试错误日志，不会让应用崩溃或重启。</string>
+    <string name="label_linux_terminal">Linux 终端</string>
+    <string name="msg_linux_terminal_subtitle">Ubuntu 24.04 ARM64 · Android 9 及以上</string>
+    <string name="label_linux_command_test">Linux 命令测试</string>
+    <string name="msg_linux_command_test_subtitle">无终端页面，在后台异步执行 Linux 命令</string>
 </resources>

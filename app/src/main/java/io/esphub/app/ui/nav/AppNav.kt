@@ -44,6 +44,8 @@ import io.esphub.app.ui.flash.FlashScreen
 import io.esphub.app.ui.flash.FlashViewModel
 import io.esphub.app.ui.monitor.MonitorScreen
 import io.esphub.app.ui.monitor.MonitorViewModel
+import io.esphub.app.ui.linux.LinuxCommandTestScreen
+import io.esphub.app.ui.linux.LinuxTerminalScreen
 import io.esphub.app.ui.settings.LicensesScreen
 import io.esphub.app.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
@@ -62,6 +64,8 @@ private sealed interface AppRoute : NavKey {
     @Serializable data object Options : AppRoute
     @Serializable data object Diagnostics : AppRoute
     @Serializable data object Licenses : AppRoute
+    @Serializable data object LinuxTerminal : AppRoute
+    @Serializable data object LinuxCommandTest : AppRoute
 }
 
 @Composable
@@ -94,6 +98,8 @@ fun AppNav(settingsRepository: SettingsRepository) {
                         onAutoReset = { scope.launch { settingsRepository.setResetStrategy(if (it) "Classic" else "No") } },
                         onOpenDiagnostics = { backStack.add(AppRoute.Diagnostics) },
                         onOpenLicenses = { backStack.add(AppRoute.Licenses) },
+                        onOpenLinuxTerminal = { backStack.add(AppRoute.LinuxTerminal) },
+                        onOpenLinuxCommandTest = { backStack.add(AppRoute.LinuxCommandTest) },
                     )
                 }
             }
@@ -104,6 +110,16 @@ fun AppNav(settingsRepository: SettingsRepository) {
             entry(AppRoute.Licenses) {
                 SubScreen(titleRes = R.string.label_licenses, onBack = back) { modifier ->
                     LicensesScreen(modifier = modifier)
+                }
+            }
+            entry(AppRoute.LinuxTerminal) {
+                SubScreen(titleRes = R.string.label_linux_terminal, onBack = back) { modifier ->
+                    LinuxTerminalScreen(modifier = modifier, onExit = back)
+                }
+            }
+            entry(AppRoute.LinuxCommandTest) {
+                SubScreen(titleRes = R.string.label_linux_command_test, onBack = back) { modifier ->
+                    LinuxCommandTestScreen(modifier = modifier)
                 }
             }
         },

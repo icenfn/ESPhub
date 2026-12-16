@@ -53,6 +53,8 @@ fun SettingsScreen(
     onAutoReset: (Boolean) -> Unit,
     onOpenDiagnostics: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
+    onOpenLinuxTerminal: () -> Unit = {},
+    onOpenLinuxCommandTest: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var themeDialog by remember { mutableStateOf(false) }
@@ -100,6 +102,14 @@ fun SettingsScreen(
 
         GroupHeader(stringResource(R.string.label_about))
         SectionCard {
+            ActionRow(
+                label = stringResource(R.string.label_linux_terminal),
+                subtitle = stringResource(R.string.msg_linux_terminal_subtitle),
+            ) { onOpenLinuxTerminal() }
+            ActionRow(
+                label = stringResource(R.string.label_linux_command_test),
+                subtitle = stringResource(R.string.msg_linux_command_test_subtitle),
+            ) { onOpenLinuxCommandTest() }
             ActionRow(
                 label = stringResource(R.string.label_version),
                 subtitle = stringResource(R.string.msg_version_subtitle),

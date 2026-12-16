@@ -41,6 +41,7 @@ private val DEPENDENCIES = listOf(
     Dependency("Kotlin 标准库", "Apache-2.0", "语言运行时", "https://github.com/JetBrains/kotlin"),
     Dependency("usb-serial-for-android", "MIT", "USB 串口通信", "https://github.com/mik3y/usb-serial-for-android"),
     Dependency("esptool（烧录高速组件）", "GPL-2.0-or-later", "芯片高速烧录组件", "https://github.com/espressif/esptool"),
+    Dependency("PDN Engine / PRoot", "GPL-2.0-or-later、LGPL-3.0-or-later 等", "v1.0.0；内嵌 Linux 与 PTY，含第三方许可", "https://github.com/EMERLADD/proot-distro-nolib"),
 )
 
 /** 开源许可页：逐行列表展示，点一行打开对应项目主页。 */

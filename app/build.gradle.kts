@@ -11,9 +11,10 @@ android {
         checkReleaseBuilds = false
         abortOnError = false
     }
-    // 只保留设备能跑的 ABI，减少打包与安装体积
+    // PDN 的 PRoot/PTY 原生程序通过 nativeLibraryDir 启动。
     packaging {
-        jniLibs { useLegacyPackaging = false }
+        // PDN ships executable ELF files as native-library entries and runs them from nativeLibraryDir.
+        jniLibs { useLegacyPackaging = true }
     }
     namespace = "io.esphub.app"
     compileSdk = 36
@@ -21,10 +22,11 @@ android {
 
     defaultConfig {
         applicationId = "io.esphub.app"
-        minSdk = 27
+        minSdk = 28
         targetSdk = 36
         versionCode = 1
         versionName = "0.1.0"
+        ndk { abiFilters += "arm64-v8a" }
         vectorDrawables { useSupportLibrary = true }
     }
 
@@ -91,6 +93,7 @@ dependencies {
 
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
+    implementation("io.github.emerladd:pdn-engine:1.0.0")
 
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("uk.uuid.slf4j:slf4j-android:2.0.20-0")
