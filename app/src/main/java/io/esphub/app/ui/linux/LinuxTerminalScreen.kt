@@ -1,7 +1,9 @@
 package io.esphub.app.ui.linux
 
 import android.os.Build
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,13 +12,28 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.ArrowUpward
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Keyboard
+import androidx.compose.material.icons.filled.KeyboardTab
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -28,6 +45,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
@@ -54,6 +73,7 @@ fun LinuxTerminalScreen(
     var mirror by remember { mutableStateOf(LinuxRuntime.MIRROR_OFFICIAL) }
     var needsInstall by remember { mutableStateOf(false) }
     var confirmReinstall by remember { mutableStateOf(false) }
+    var confirmExit by remember { mutableStateOf(false) }
     var installing by remember { mutableStateOf(false) }
     var installMessage by remember { mutableStateOf("正在准备 Ubuntu…") }
     var error by remember { mutableStateOf<String?>(null) }
@@ -63,6 +83,8 @@ fun LinuxTerminalScreen(
     var controlModifier by remember { mutableStateOf(false) }
     var altModifier by remember { mutableStateOf(false) }
     val isArm64 = remember { Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "aarch64" } }
+
+    BackHandler(enabled = true) { confirmExit = true }
 
     fun startTerminal() {
         if (terminalSession != null || sessionStarting || !linux.isUbuntuInstalled()) return
@@ -132,10 +154,14 @@ fun LinuxTerminalScreen(
         }
     }
 
-    Column(modifier.fillMaxSize().imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
+    Column(
+        modifier.fillMaxSize()
+            .imePadding()
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
+    ) {
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth()
-                .background(androidx.compose.ui.graphics.Color(0xFF0F1319), RoundedCornerShape(10.dp)),
+                .background(androidx.compose.ui.graphics.Color(0xFF0F1319)),
             factory = { viewContext ->
                 PdnTerminalView(viewContext).also { view ->
                     terminalView.value = view
@@ -153,26 +179,43 @@ fun LinuxTerminalScreen(
         )
 
         Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(top = 7.dp, bottom = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                .background(androidx.compose.ui.graphics.Color(0xFF171C23))
+                .padding(horizontal = 3.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            KeyChip("ESC") { terminalView.value?.sendEscape() }
-            KeyChip("TAB") { terminalView.value?.sendTab() }
-            KeyChip("CTRL", selected = controlModifier) {
+            KeyChip("退出", icon = Icons.AutoMirrored.Filled.ArrowBack) { confirmExit = true }
+            KeyChip("Esc", icon = Icons.Filled.Keyboard, label = "Esc") { terminalView.value?.sendEscape() }
+            KeyChip("Tab", icon = Icons.Filled.KeyboardTab) { terminalView.value?.sendTab() }
+            KeyChip("Ctrl", icon = Icons.Filled.Keyboard, label = "Ctrl", selected = controlModifier) {
                 controlModifier = !controlModifier
                 terminalView.value?.toggleControl()
             }
-            KeyChip("ALT", selected = altModifier) {
+            KeyChip("Alt", icon = Icons.Filled.Keyboard, label = "Alt", selected = altModifier) {
                 altModifier = !altModifier
                 terminalView.value?.toggleAlt()
             }
-            KeyChip("↑") { terminalView.value?.sendArrow("up") }
-            KeyChip("↓") { terminalView.value?.sendArrow("down") }
-            KeyChip("←") { terminalView.value?.sendArrow("left") }
-            KeyChip("→") { terminalView.value?.sendArrow("right") }
-            KeyChip("粘贴") { terminalView.value?.pasteFromClipboard() }
+            KeyChip("上", icon = Icons.Filled.ArrowUpward) { terminalView.value?.sendArrow("up") }
+            KeyChip("下", icon = Icons.Filled.ArrowDownward) { terminalView.value?.sendArrow("down") }
+            KeyChip("左", icon = Icons.AutoMirrored.Filled.ArrowBack) { terminalView.value?.sendArrow("left") }
+            KeyChip("右", icon = Icons.Filled.ArrowForward) { terminalView.value?.sendArrow("right") }
+            KeyChip("粘贴", icon = Icons.Filled.ContentPaste) { terminalView.value?.pasteFromClipboard() }
         }
+    }
+
+    if (confirmExit) {
+        AlertDialog(
+            onDismissRequest = { confirmExit = false },
+            title = { Text("退出终端？") },
+            text = { Text("退出后当前 Linux shell 会话将关闭。") },
+            confirmButton = {
+                TextButton(onClick = { confirmExit = false; onExit() }) { Text("退出") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmExit = false }) { Text("继续使用") }
+            },
+        )
     }
 
     if (needsInstall) {
@@ -285,15 +328,27 @@ private fun SourceChoice(label: String, value: String, selected: String, onSelec
 }
 
 @Composable
-private fun KeyChip(label: String, selected: Boolean = false, onClick: () -> Unit) {
-    TextButton(onClick = onClick, modifier = Modifier.background(
-        if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-        RoundedCornerShape(7.dp),
-    )) {
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+private fun KeyChip(
+    description: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
+    label: String? = null,
+    selected: Boolean = false,
+    onClick: () -> Unit,
+) {
+    androidx.compose.material3.Surface(
+        modifier = Modifier.padding(horizontal = 1.dp)
+            .semantics { contentDescription = description }
+            .clickable(onClick = onClick),
+        color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        shape = RoundedCornerShape(6.dp),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
+            if (label != null) Text(label, style = MaterialTheme.typography.labelSmall)
+        }
     }
 }

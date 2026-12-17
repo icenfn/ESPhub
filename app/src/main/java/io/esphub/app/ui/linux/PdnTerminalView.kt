@@ -6,10 +6,12 @@ import android.content.Context
 import android.view.ActionMode
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Rect
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.GestureDetector
 import android.view.inputmethod.BaseInputConnection
@@ -24,7 +26,6 @@ import id.or.oo.pr.engine.PdnTerminalSession
 import java.io.IOException
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.Executors
-import kotlin.math.ceil
 import kotlin.math.max
 
 /** Termux VT renderer connected to PDN's PTY instead of Termux's process session. */
@@ -32,8 +33,8 @@ class PdnTerminalView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs), TerminalSessionClient {
-    private val fontSizePx = 13f * resources.displayMetrics.scaledDensity
-    private val renderer = TerminalRenderer(fontSizePx.toInt(), Typeface.MONOSPACE)
+    private var fontSizeSp = 13f
+    private var renderer = createRenderer()
     private val writer = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "esphub-terminal-input").apply { isDaemon = true }
     }
@@ -73,8 +74,20 @@ class PdnTerminalView @JvmOverloads constructor(
             selectionEnd = cell
             longPressConsumed = true
             selectionActionMode?.finish()
-            selectionActionMode = startActionMode(selectionCallback)
+            selectionActionMode = startActionMode(selectionCallback, ActionMode.TYPE_FLOATING)
             invalidate()
+        }
+    })
+    private val scaleGestureDetector = ScaleGestureDetector(context, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScale(detector: ScaleGestureDetector): Boolean {
+            val next = (fontSizeSp * detector.scaleFactor).coerceIn(9f, 24f)
+            if (kotlin.math.abs(next - fontSizeSp) >= 0.4f) {
+                fontSizeSp = next
+                renderer = createRenderer()
+                resizeToView()
+                invalidate()
+            }
+            return true
         }
     })
     var onTitleChanged: (String?) -> Unit = {}
@@ -213,6 +226,11 @@ class PdnTerminalView @JvmOverloads constructor(
         invalidate()
     }
 
+    private fun createRenderer() = TerminalRenderer(
+        (fontSizeSp * resources.displayMetrics.scaledDensity).toInt().coerceAtLeast(1),
+        Typeface.MONOSPACE,
+    )
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NONE
         outAttrs.inputType = android.text.InputType.TYPE_CLASS_TEXT or
@@ -268,6 +286,7 @@ class PdnTerminalView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         gestureDetector.onTouchEvent(event)
+        scaleGestureDetector.onTouchEvent(event)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 lastTouchY = event.y
@@ -315,7 +334,7 @@ class PdnTerminalView @JvmOverloads constructor(
         return true
     }
 
-    private val selectionCallback = object : ActionMode.Callback {
+    private val selectionCallback = object : ActionMode.Callback2() {
         override fun onCreateActionMode(mode: ActionMode, menu: android.view.Menu): Boolean {
             menu.add(0, MENU_COPY, 0, "复制")
             menu.add(0, MENU_SELECT_ALL, 1, "全选")
@@ -347,6 +366,19 @@ class PdnTerminalView @JvmOverloads constructor(
             selectionStart = null
             selectionEnd = null
             invalidate()
+        }
+
+        override fun onGetContentRect(mode: ActionMode, view: View, outRect: Rect) {
+            val terminal = emulator ?: return
+            val selected = normalizedSelection() ?: return
+            val topRow = if (terminal.isAlternateBufferActive) 0 else -scrollOffset
+            val first = selected.first
+            val last = selected.second
+            val x = (first.x * renderer.fontWidth).toInt().coerceAtLeast(0)
+            val y = ((first.y - topRow) * renderer.fontLineSpacing).toInt().coerceAtLeast(0)
+            val right = ((last.x + 1) * renderer.fontWidth).toInt().coerceAtMost(width)
+            val bottom = ((last.y - topRow + 1) * renderer.fontLineSpacing).toInt().coerceAtMost(height)
+            outRect.set(x, y, max(x + 1, right), max(y + 1, bottom))
         }
     }
 

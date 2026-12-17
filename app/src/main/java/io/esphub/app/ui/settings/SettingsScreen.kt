@@ -132,10 +132,6 @@ fun SettingsScreen(
                 label = stringResource(R.string.label_diagnostics),
                 subtitle = stringResource(R.string.msg_diagnostics_subtitle),
             ) { onOpenDiagnostics() }
-            ActionRow(
-                label = stringResource(R.string.label_privacy),
-                subtitle = stringResource(R.string.msg_privacy_subtitle),
-            ) { aboutPage = 3 }
         }
     }
 
@@ -205,22 +201,10 @@ fun SettingsScreen(
 
 
     if (aboutPage >= 0) {
-        val title: String
-        val body: String
-        when (aboutPage) {
-            PAGE_ABOUT -> {
-                title = stringResource(R.string.label_version)
-                body = stringResource(R.string.msg_version_body, versionName, versionCode.toString())
-            }
-            else -> {
-                title = stringResource(R.string.label_privacy)
-                body = stringResource(R.string.msg_privacy_body)
-            }
-        }
         AlertDialog(
             onDismissRequest = { aboutPage = -1 },
-            title = { Text(title) },
-            text = { Text(body, style = MaterialTheme.typography.bodyMedium) },
+            title = { Text(stringResource(R.string.label_version)) },
+            text = { Text(stringResource(R.string.msg_version_body, versionName, versionCode.toString()), style = MaterialTheme.typography.bodyMedium) },
             confirmButton = { TextButton(onClick = { aboutPage = -1 }) { Text(stringResource(R.string.label_i_know)) } },
         )
     }

@@ -115,9 +115,7 @@ fun AppNav(settingsRepository: SettingsRepository) {
                 }
             }
             entry(AppRoute.LinuxTerminal) {
-                SubScreen(titleRes = R.string.label_linux_terminal, onBack = back) { modifier ->
-                    LinuxTerminalScreen(modifier = modifier, onExit = back)
-                }
+                LinuxTerminalScreen(modifier = Modifier.fillMaxSize(), onExit = back)
             }
             entry(AppRoute.LinuxCommandTest) {
                 SubScreen(titleRes = R.string.label_linux_command_test, onBack = back) { modifier ->
@@ -125,9 +123,11 @@ fun AppNav(settingsRepository: SettingsRepository) {
                 }
             }
             entry(AppRoute.LinuxReinstall) {
-                SubScreen(titleRes = R.string.label_reinstall_linux, onBack = back) { modifier ->
-                    LinuxTerminalScreen(modifier = modifier, onExit = back, reinstallOnOpen = true)
-                }
+                LinuxTerminalScreen(
+                    modifier = Modifier.fillMaxSize(),
+                    onExit = back,
+                    reinstallOnOpen = true,
+                )
             }
         },
     )

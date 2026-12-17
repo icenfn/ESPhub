@@ -47,12 +47,9 @@
     <string name="label_i_know">我知道了</string>
     <string name="label_chip_model">芯片型号</string>
     <string name="label_licenses">开源许可</string>
-    <string name="label_privacy">隐私协议</string>
-    <string name="msg_privacy_body">ESPhub 在本机处理固件和烧录日志，不采集使用数据，也不展示广告。只有在你打开 Linux 终端并确认安装时，应用才会从你选择的 Ubuntu 官方站点或镜像下载 Ubuntu Base。</string>
     <string name="msg_version_body">版本 %1$s（构建 %2$s）</string>
     <string name="msg_version_subtitle">版本与构建信息</string>
     <string name="msg_licenses_subtitle">本应用使用的第三方组件</string>
-    <string name="msg_privacy_subtitle">本应用采集与不采集的信息</string>
     <string name="label_follow_system">跟随系统</string>
     <string name="label_light">浅色</string>
     <string name="label_dark">深色</string>
