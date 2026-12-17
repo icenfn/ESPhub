@@ -94,6 +94,7 @@ dependencies {
     implementation("androidx.datastore:datastore-preferences:1.3.0")
     implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
     implementation("io.github.emerladd:pdn-engine:1.0.0")
+    implementation("com.termux.termux-app:terminal-view:0.118.0")
 
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("uk.uuid.slf4j:slf4j-android:2.0.20-0")

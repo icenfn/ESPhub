@@ -42,6 +42,7 @@ private val DEPENDENCIES = listOf(
     Dependency("usb-serial-for-android", "MIT", "USB 串口通信", "https://github.com/mik3y/usb-serial-for-android"),
     Dependency("esptool（烧录高速组件）", "GPL-2.0-or-later", "芯片高速烧录组件", "https://github.com/espressif/esptool"),
     Dependency("PDN Engine / PRoot", "GPL-2.0-or-later、LGPL-3.0-or-later 等", "v1.0.0；内嵌 Linux 与 PTY，含第三方许可", "https://github.com/EMERLADD/proot-distro-nolib"),
+    Dependency("Termux Terminal View / Emulator", "Apache-2.0（Termux 模块例外）", "v0.118.0；VT/ANSI 终端渲染与模拟器", "https://github.com/termux/termux-app"),
 )
 
 /** 开源许可页：逐行列表展示，点一行打开对应项目主页。 */

@@ -100,4 +100,5 @@
     <string name="msg_linux_terminal_subtitle">Ubuntu 24.04 ARM64 · Android 9 及以上</string>
     <string name="label_linux_command_test">Linux 命令测试</string>
     <string name="msg_linux_command_test_subtitle">无终端页面，在后台异步执行 Linux 命令</string>
+    <string name="label_build_environment">编译环境</string>
 </resources>

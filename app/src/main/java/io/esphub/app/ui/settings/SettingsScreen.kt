@@ -100,7 +100,7 @@ fun SettingsScreen(
             ) { onAutoReset(it) }
         }
 
-        GroupHeader(stringResource(R.string.label_about))
+        GroupHeader(stringResource(R.string.label_build_environment))
         SectionCard {
             ActionRow(
                 label = stringResource(R.string.label_linux_terminal),
@@ -110,6 +110,10 @@ fun SettingsScreen(
                 label = stringResource(R.string.label_linux_command_test),
                 subtitle = stringResource(R.string.msg_linux_command_test_subtitle),
             ) { onOpenLinuxCommandTest() }
+        }
+
+        GroupHeader(stringResource(R.string.label_about))
+        SectionCard {
             ActionRow(
                 label = stringResource(R.string.label_version),
                 subtitle = stringResource(R.string.msg_version_subtitle),
