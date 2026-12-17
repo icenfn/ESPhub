@@ -66,7 +66,6 @@ private sealed interface AppRoute : NavKey {
     @Serializable data object Licenses : AppRoute
     @Serializable data object LinuxTerminal : AppRoute
     @Serializable data object LinuxCommandTest : AppRoute
-    @Serializable data object LinuxReinstall : AppRoute
 }
 
 @Composable
@@ -101,7 +100,6 @@ fun AppNav(settingsRepository: SettingsRepository) {
                         onOpenLicenses = { backStack.add(AppRoute.Licenses) },
                         onOpenLinuxTerminal = { backStack.add(AppRoute.LinuxTerminal) },
                         onOpenLinuxCommandTest = { backStack.add(AppRoute.LinuxCommandTest) },
-                        onReinstallLinuxEnvironment = { backStack.add(AppRoute.LinuxReinstall) },
                     )
                 }
             }
@@ -121,13 +119,6 @@ fun AppNav(settingsRepository: SettingsRepository) {
                 SubScreen(titleRes = R.string.label_linux_command_test, onBack = back) { modifier ->
                     LinuxCommandTestScreen(modifier = modifier)
                 }
-            }
-            entry(AppRoute.LinuxReinstall) {
-                LinuxTerminalScreen(
-                    modifier = Modifier.fillMaxSize(),
-                    onExit = back,
-                    reinstallOnOpen = true,
-                )
             }
         },
     )

@@ -23,6 +23,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -63,7 +64,6 @@ import kotlinx.coroutines.withContext
 fun LinuxTerminalScreen(
     modifier: Modifier = Modifier,
     onExit: () -> Unit,
-    reinstallOnOpen: Boolean = false,
 ) {
     val context = LocalContext.current
     val linux = remember(context) { LinuxRuntime(context) }
@@ -72,7 +72,6 @@ fun LinuxTerminalScreen(
     val pendingOutput = remember { ArrayDeque<ByteArray>() }
     var mirror by remember { mutableStateOf(LinuxRuntime.MIRROR_OFFICIAL) }
     var needsInstall by remember { mutableStateOf(false) }
-    var confirmReinstall by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
     var installing by remember { mutableStateOf(false) }
     var installMessage by remember { mutableStateOf("正在准备 Ubuntu…") }
@@ -138,7 +137,6 @@ fun LinuxTerminalScreen(
 
     LaunchedEffect(Unit) {
         if (!isArm64) error = "内嵌 Linux 目前需要 ARM64（arm64-v8a）设备。"
-        else if (reinstallOnOpen) confirmReinstall = true
         else if (!linux.isUbuntuInstalled()) needsInstall = true
         else startTerminal()
     }
@@ -236,7 +234,18 @@ fun LinuxTerminalScreen(
                     installMessage = "正在下载并安装 Ubuntu…"
                     scope.launch {
                         try {
-                            linux.installUbuntu(mirror) { }
+                            linux.installUbuntu(mirror) { line ->
+                                val text = line.lowercase()
+                                val stage = when {
+                                    "download" in text || "下载" in text -> "正在下载 Ubuntu Base…"
+                                    "extract" in text || "unpack" in text || "解压" in text -> "正在解压并安装 Ubuntu…"
+                                    "verif" in text || "sha256" in text || "校验" in text -> "正在校验 Ubuntu Base…"
+                                    else -> null
+                                }
+                                if (stage != null) {
+                                    scope.launch(Dispatchers.Main) { installMessage = stage }
+                                }
+                            }
                             installing = false
                             startTerminal()
                         } catch (failure: Exception) {
@@ -250,48 +259,21 @@ fun LinuxTerminalScreen(
         )
     }
 
-    if (confirmReinstall) {
-        AlertDialog(
-            onDismissRequest = { confirmReinstall = false; onExit() },
-            title = { Text("重装 Ubuntu 环境？") },
-            text = {
-                Text(
-                    if (linux.isUbuntuInstalled()) {
-                        "这会删除 Ubuntu 内安装的软件和保存在 Ubuntu 文件系统中的文件，然后重新下载并安装 Ubuntu Base。/workspace 项目目录会保留。"
-                    } else {
-                        "当前尚未安装 Ubuntu。确认后将下载并安装 Ubuntu Base。"
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    confirmReinstall = false
-                    installing = true
-                    installMessage = if (linux.isUbuntuInstalled()) "正在移除旧 Ubuntu 环境…" else "正在安装 Ubuntu…"
-                    scope.launch {
-                        try {
-                            linux.reinstallUbuntu(mirror) { }
-                            installing = false
-                            startTerminal()
-                        } catch (failure: Exception) {
-                            installing = false
-                            error = failure.message ?: "Ubuntu 重装失败"
-                        }
-                    }
-                }) { Text("重装") }
-            },
-            dismissButton = { TextButton(onClick = { confirmReinstall = false; onExit() }) { Text("取消") } },
-        )
-    }
-
     if (installing || sessionStarting) {
         AlertDialog(
             onDismissRequest = {},
             title = { Text(if (installing) "正在准备 Ubuntu" else "正在启动终端") },
             text = {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    CircularProgressIndicator()
-                    Text(if (installing) installMessage else "正在启动交互式 shell…")
+                if (installing) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(installMessage)
+                    }
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        CircularProgressIndicator()
+                        Text("正在启动交互式 shell…")
+                    }
                 }
             },
             confirmButton = {
@@ -340,6 +322,7 @@ private fun KeyChip(
             .semantics { contentDescription = description }
             .clickable(onClick = onClick),
         color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
+        contentColor = androidx.compose.ui.graphics.Color(0xFFE4EAF2),
         shape = RoundedCornerShape(6.dp),
     ) {
         Row(
@@ -347,8 +330,21 @@ private fun KeyChip(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            if (icon != null) Icon(icon, contentDescription = null, modifier = Modifier.size(17.dp))
-            if (label != null) Text(label, style = MaterialTheme.typography.labelSmall)
+            if (icon != null) {
+                Icon(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(17.dp),
+                    tint = androidx.compose.ui.graphics.Color(0xFFE4EAF2),
+                )
+            }
+            if (label != null) {
+                Text(
+                    label,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = androidx.compose.ui.graphics.Color(0xFFE4EAF2),
+                )
+            }
         }
     }
 }

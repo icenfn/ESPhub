@@ -35,14 +35,6 @@ internal class LinuxRuntime(context: Context) {
         check(isUbuntuInstalled()) { "Ubuntu installation finished without a valid rootfs" }
     }
 
-    suspend fun reinstallUbuntu(mirror: String, onOutput: (String) -> Unit) {
-        if (isUbuntuInstalled()) {
-            runPdnOperation(runtime.remove("ubuntu"), onOutput)
-            check(!isUbuntuInstalled()) { "The previous Ubuntu environment could not be removed" }
-        }
-        installUbuntu(mirror, onOutput)
-    }
-
     private suspend fun runPdnOperation(builder: ProcessBuilder, onOutput: (String) -> Unit) {
         withContext(Dispatchers.IO) {
             val process = builder.redirectErrorStream(true)
