@@ -8,13 +8,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +41,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 @Composable
-fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
+fun LinuxTerminalScreen(
+    modifier: Modifier = Modifier,
+    onExit: () -> Unit,
+    reinstallOnOpen: Boolean = false,
+) {
     val context = LocalContext.current
     val linux = remember(context) { LinuxRuntime(context) }
     val scope = rememberCoroutineScope()
@@ -49,8 +53,9 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
     val pendingOutput = remember { ArrayDeque<ByteArray>() }
     var mirror by remember { mutableStateOf(LinuxRuntime.MIRROR_OFFICIAL) }
     var needsInstall by remember { mutableStateOf(false) }
+    var confirmReinstall by remember { mutableStateOf(false) }
     var installing by remember { mutableStateOf(false) }
-    var status by remember { mutableStateOf("正在启动…") }
+    var installMessage by remember { mutableStateOf("正在准备 Ubuntu…") }
     var error by remember { mutableStateOf<String?>(null) }
     var sessionStarting by remember { mutableStateOf(false) }
     var terminalSession by remember { mutableStateOf<PdnTerminalSession?>(null) }
@@ -62,7 +67,6 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
     fun startTerminal() {
         if (terminalSession != null || sessionStarting || !linux.isUbuntuInstalled()) return
         sessionStarting = true
-        status = "正在启动 Ubuntu…"
         scope.launch(Dispatchers.IO) {
             try {
                 val session = PdnTerminal(linux.runtime).start(
@@ -84,14 +88,12 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
 
                         override fun onComplete(result: PdnResult) {
                             scope.launch(Dispatchers.Main) {
-                                status = "会话已结束"
                                 terminalSession = null
                             }
                         }
 
                         override fun onFailure(failure: Exception) {
                             scope.launch(Dispatchers.Main) {
-                                status = "启动失败"
                                 error = failure.message ?: "Linux 终端启动失败"
                                 terminalSession = null
                             }
@@ -101,12 +103,10 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
                 withContext(Dispatchers.Main) {
                     terminalSession = session
                     sessionStarting = false
-                    status = "Ubuntu · ARM64"
                     terminalView.value?.attach(session)
                 }
             } catch (failure: Exception) {
                 withContext(Dispatchers.Main) {
-                    status = "启动失败"
                     error = failure.message ?: "Linux 终端启动失败"
                     sessionStarting = false
                 }
@@ -116,6 +116,7 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
 
     LaunchedEffect(Unit) {
         if (!isArm64) error = "内嵌 Linux 目前需要 ARM64（arm64-v8a）设备。"
+        else if (reinstallOnOpen) confirmReinstall = true
         else if (!linux.isUbuntuInstalled()) needsInstall = true
         else startTerminal()
     }
@@ -131,19 +132,7 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
         }
     }
 
-    Column(modifier.fillMaxSize().padding(horizontal = 10.dp, vertical = 8.dp)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 4.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            Surface(color = MaterialTheme.colorScheme.primary, shape = RoundedCornerShape(50)) {
-                Text("●", Modifier.padding(horizontal = 8.dp, vertical = 3.dp), color = MaterialTheme.colorScheme.onPrimary)
-            }
-            Text(status, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-            Text("Ubuntu 24.04", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-
+    Column(modifier.fillMaxSize().imePadding().padding(horizontal = 10.dp, vertical = 8.dp)) {
         AndroidView(
             modifier = Modifier.weight(1f).fillMaxWidth()
                 .background(androidx.compose.ui.graphics.Color(0xFF0F1319), RoundedCornerShape(10.dp)),
@@ -201,7 +190,7 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
                 TextButton(onClick = {
                     needsInstall = false
                     installing = true
-                    status = "正在下载并安装…"
+                    installMessage = "正在下载并安装 Ubuntu…"
                     scope.launch {
                         try {
                             linux.installUbuntu(mirror) { }
@@ -218,6 +207,40 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
         )
     }
 
+    if (confirmReinstall) {
+        AlertDialog(
+            onDismissRequest = { confirmReinstall = false; onExit() },
+            title = { Text("重装 Ubuntu 环境？") },
+            text = {
+                Text(
+                    if (linux.isUbuntuInstalled()) {
+                        "这会删除 Ubuntu 内安装的软件和保存在 Ubuntu 文件系统中的文件，然后重新下载并安装 Ubuntu Base。/workspace 项目目录会保留。"
+                    } else {
+                        "当前尚未安装 Ubuntu。确认后将下载并安装 Ubuntu Base。"
+                    },
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmReinstall = false
+                    installing = true
+                    installMessage = if (linux.isUbuntuInstalled()) "正在移除旧 Ubuntu 环境…" else "正在安装 Ubuntu…"
+                    scope.launch {
+                        try {
+                            linux.reinstallUbuntu(mirror) { }
+                            installing = false
+                            startTerminal()
+                        } catch (failure: Exception) {
+                            installing = false
+                            error = failure.message ?: "Ubuntu 重装失败"
+                        }
+                    }
+                }) { Text("重装") }
+            },
+            dismissButton = { TextButton(onClick = { confirmReinstall = false; onExit() }) { Text("取消") } },
+        )
+    }
+
     if (installing || sessionStarting) {
         AlertDialog(
             onDismissRequest = {},
@@ -225,7 +248,7 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
             text = {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     CircularProgressIndicator()
-                    Text(if (installing) "下载、校验并解压 Ubuntu Base…" else "正在启动交互式 shell…")
+                    Text(if (installing) installMessage else "正在启动交互式 shell…")
                 }
             },
             confirmButton = {

@@ -26,36 +26,46 @@ internal class LinuxRuntime(context: Context) {
         projectDir = File(app.filesDir, "linux/workspace"),
     )
 
-    private val activeInstall = AtomicReference<Process?>(null)
+    private val activeOperation = AtomicReference<Process?>(null)
 
     fun isUbuntuInstalled(): Boolean = File(rootfsParent, "ubuntu/etc/os-release").isFile
 
     suspend fun installUbuntu(mirror: String, onOutput: (String) -> Unit) {
+        runPdnOperation(runtime.install("ubuntu", mirror = mirror), onOutput)
+        check(isUbuntuInstalled()) { "Ubuntu installation finished without a valid rootfs" }
+    }
+
+    suspend fun reinstallUbuntu(mirror: String, onOutput: (String) -> Unit) {
+        if (isUbuntuInstalled()) {
+            runPdnOperation(runtime.remove("ubuntu"), onOutput)
+            check(!isUbuntuInstalled()) { "The previous Ubuntu environment could not be removed" }
+        }
+        installUbuntu(mirror, onOutput)
+    }
+
+    private suspend fun runPdnOperation(builder: ProcessBuilder, onOutput: (String) -> Unit) {
         withContext(Dispatchers.IO) {
-            val process = runtime.install("ubuntu", mirror = mirror)
-                .redirectErrorStream(true)
+            val process = builder.redirectErrorStream(true)
                 .start()
-            check(activeInstall.compareAndSet(null, process)) {
+            check(activeOperation.compareAndSet(null, process)) {
                 process.destroyForcibly()
-                "Ubuntu installation is already running"
+                "A Linux environment operation is already running"
             }
             try {
                 process.inputStream.bufferedReader().useLines { lines ->
                     lines.forEach { line -> onOutput(line) }
                 }
                 val exitCode = process.waitFor()
-                check(exitCode == 0 && isUbuntuInstalled()) {
-                    "Ubuntu installation failed (exit code $exitCode)"
-                }
+                check(exitCode == 0) { "Linux environment operation failed (exit code $exitCode)" }
             } finally {
-                activeInstall.compareAndSet(process, null)
+                activeOperation.compareAndSet(process, null)
                 if (process.isAlive) process.destroyForcibly()
             }
         }
     }
 
     fun cancelInstall() {
-        activeInstall.getAndSet(null)?.destroyForcibly()
+        activeOperation.getAndSet(null)?.destroyForcibly()
     }
 
     companion object {

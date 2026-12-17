@@ -101,4 +101,6 @@
     <string name="label_linux_command_test">Linux 命令测试</string>
     <string name="msg_linux_command_test_subtitle">无终端页面，在后台异步执行 Linux 命令</string>
     <string name="label_build_environment">编译环境</string>
+    <string name="label_reinstall_linux">重装 Ubuntu 环境</string>
+    <string name="msg_reinstall_linux_subtitle">删除当前 Ubuntu 文件系统并重新安装</string>
 </resources>

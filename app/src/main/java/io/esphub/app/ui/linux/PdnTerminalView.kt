@@ -3,6 +3,7 @@ package io.esphub.app.ui.linux
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.view.ActionMode
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Typeface
@@ -10,6 +11,7 @@ import android.util.AttributeSet
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.view.GestureDetector
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -30,7 +32,7 @@ class PdnTerminalView @JvmOverloads constructor(
     context: Context,
     attrs: AttributeSet? = null,
 ) : View(context, attrs), TerminalSessionClient {
-    private val fontSizePx = 15f * resources.displayMetrics.scaledDensity
+    private val fontSizePx = 13f * resources.displayMetrics.scaledDensity
     private val renderer = TerminalRenderer(fontSizePx.toInt(), Typeface.MONOSPACE)
     private val writer = Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "esphub-terminal-input").apply { isDaemon = true }
@@ -55,6 +57,26 @@ class PdnTerminalView @JvmOverloads constructor(
     private var touchStartY = 0f
     private var controlModifier = false
     private var altModifier = false
+    private data class Cell(val x: Int, val y: Int)
+    private var selectionStart: Cell? = null
+    private var selectionEnd: Cell? = null
+    private var selectionActionMode: ActionMode? = null
+    private var longPressConsumed = false
+    private val gestureDetector = GestureDetector(context, object : GestureDetector.SimpleOnGestureListener() {
+        override fun onDown(event: MotionEvent): Boolean = true
+
+        override fun onLongPress(event: MotionEvent) {
+            val terminal = emulator ?: return
+            val topRow = if (terminal.isAlternateBufferActive) 0 else -scrollOffset
+            val cell = cellAt(event.x, event.y, terminal.mColumns, terminal.mRows, topRow)
+            selectionStart = cell
+            selectionEnd = cell
+            longPressConsumed = true
+            selectionActionMode?.finish()
+            selectionActionMode = startActionMode(selectionCallback)
+            invalidate()
+        }
+    })
     var onTitleChanged: (String?) -> Unit = {}
     var onTerminalSizeChanged: (Int, Int) -> Unit = { _, _ -> }
 
@@ -114,19 +136,49 @@ class PdnTerminalView @JvmOverloads constructor(
 
     private fun sendUserText(text: String) {
         val output = StringBuilder(text.length + 1)
-        if (altModifier) output.append('\u001b')
-        text.forEach { char ->
+        var prefixAlt = altModifier
+        val normalizedText = text.replace("\r\n", "\n")
+        normalizedText.forEach { char ->
+            if (char == '\n' || char == '\r') {
+                if (output.isNotEmpty()) {
+                    send(output.toString())
+                    output.clear()
+                }
+                emitEnter()
+                return@forEach
+            }
+            if (prefixAlt) {
+                output.append('\u001b')
+                prefixAlt = false
+            }
             val upper = char.uppercaseChar()
             output.append(if (controlModifier && upper in '@'..'_') (upper.code - 64).toChar() else char)
         }
-        send(output.toString())
+        if (output.isNotEmpty()) send(output.toString())
+    }
+
+    private var lastEnterAt = 0L
+    private fun emitEnter() {
+        val now = android.os.SystemClock.uptimeMillis()
+        if (lastEnterAt != 0L && now - lastEnterAt < 90L) return
+        lastEnterAt = now
+        send("\r")
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val terminal = emulator ?: return
         val topRow = if (terminal.isAlternateBufferActive) 0 else -scrollOffset
-        renderer.render(terminal, canvas, topRow, -1, -1, -1, -1)
+        val selection = normalizedSelection()
+        renderer.render(
+            terminal,
+            canvas,
+            topRow,
+            selection?.first?.y ?: -1,
+            selection?.second?.y ?: -1,
+            selection?.first?.x ?: -1,
+            selection?.second?.x ?: -1,
+        )
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -183,7 +235,7 @@ class PdnTerminalView @JvmOverloads constructor(
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val sequence = when (keyCode) {
-            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> "\r"
+            KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> null
             KeyEvent.KEYCODE_DEL -> "\u007f"
             KeyEvent.KEYCODE_TAB -> "\t"
             KeyEvent.KEYCODE_ESCAPE -> "\u001b"
@@ -196,6 +248,10 @@ class PdnTerminalView @JvmOverloads constructor(
             KeyEvent.KEYCODE_PAGE_UP -> "\u001b[5~"
             KeyEvent.KEYCODE_PAGE_DOWN -> "\u001b[6~"
             else -> null
+        }
+        if (keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
+            emitEnter()
+            return true
         }
         if (sequence != null) {
             send(sequence)
@@ -211,10 +267,26 @@ class PdnTerminalView @JvmOverloads constructor(
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        gestureDetector.onTouchEvent(event)
         when (event.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { lastTouchY = event.y; touchStartY = event.y }
+            MotionEvent.ACTION_DOWN -> {
+                lastTouchY = event.y
+                touchStartY = event.y
+                longPressConsumed = false
+                if (selectionActionMode != null) {
+                    selectionStart = null
+                    selectionEnd = null
+                    selectionActionMode?.finish()
+                }
+            }
             MotionEvent.ACTION_MOVE -> {
                 val terminal = emulator ?: return true
+                if (selectionStart != null) {
+                    selectionEnd = cellAt(event.x, event.y, terminal.mColumns, terminal.mRows,
+                        if (terminal.isAlternateBufferActive) 0 else -scrollOffset)
+                    invalidate()
+                    return true
+                }
                 val delta = (lastTouchY - event.y) / renderer.fontLineSpacing
                 if (kotlin.math.abs(delta) >= 1f) {
                     val maxScroll = if (terminal.isAlternateBufferActive) 0 else terminal.screen.activeTranscriptRows
@@ -224,6 +296,10 @@ class PdnTerminalView @JvmOverloads constructor(
                 }
             }
             MotionEvent.ACTION_UP -> {
+                if (selectionStart != null || longPressConsumed) {
+                    invalidate()
+                    return true
+                }
                 if (kotlin.math.abs(touchStartY - event.y) < renderer.fontLineSpacing) scrollOffset = 0
                 requestFocus()
                 performClick()
@@ -237,6 +313,58 @@ class PdnTerminalView @JvmOverloads constructor(
         super.performClick()
         showSoftInput()
         return true
+    }
+
+    private val selectionCallback = object : ActionMode.Callback {
+        override fun onCreateActionMode(mode: ActionMode, menu: android.view.Menu): Boolean {
+            menu.add(0, MENU_COPY, 0, "复制")
+            menu.add(0, MENU_SELECT_ALL, 1, "全选")
+            return true
+        }
+
+        override fun onPrepareActionMode(mode: ActionMode, menu: android.view.Menu): Boolean = false
+
+        override fun onActionItemClicked(mode: ActionMode, item: android.view.MenuItem): Boolean {
+            when (item.itemId) {
+                MENU_COPY -> {
+                    selectedText()?.takeIf { it.isNotEmpty() }?.let(::copy)
+                    mode.finish()
+                    return true
+                }
+                MENU_SELECT_ALL -> {
+                    val terminal = emulator ?: return true
+                    selectionStart = Cell(0, -terminal.screen.activeTranscriptRows)
+                    selectionEnd = Cell(terminal.mColumns - 1, terminal.mRows - 1)
+                    invalidate()
+                    return true
+                }
+            }
+            return false
+        }
+
+        override fun onDestroyActionMode(mode: ActionMode) {
+            if (selectionActionMode === mode) selectionActionMode = null
+            selectionStart = null
+            selectionEnd = null
+            invalidate()
+        }
+    }
+
+    private fun cellAt(x: Float, y: Float, columns: Int, rows: Int, topRow: Int): Cell = Cell(
+        (x / renderer.fontWidth).toInt().coerceIn(0, columns - 1),
+        topRow + (y / renderer.fontLineSpacing).toInt().coerceIn(0, rows - 1),
+    )
+
+    private fun normalizedSelection(): Pair<Cell, Cell>? {
+        val first = selectionStart ?: return null
+        val second = selectionEnd ?: return null
+        return if (first.y < second.y || (first.y == second.y && first.x <= second.x)) first to second else second to first
+    }
+
+    private fun selectedText(): String? {
+        val terminal = emulator ?: return null
+        val (start, end) = normalizedSelection() ?: return null
+        return terminal.screen.getSelectedText(start.x, start.y, end.x, end.y)
     }
 
     private fun showSoftInput() {
@@ -262,6 +390,11 @@ class PdnTerminalView @JvmOverloads constructor(
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString() ?: return
         send(text)
+    }
+
+    private companion object {
+        const val MENU_COPY = 1
+        const val MENU_SELECT_ALL = 2
     }
 
     override fun onTextChanged(changedSession: TerminalSession) = invalidate()
