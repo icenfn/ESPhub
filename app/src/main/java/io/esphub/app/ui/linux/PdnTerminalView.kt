@@ -15,9 +15,9 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
-import com.termux.terminal.TerminalRenderer
 import com.termux.terminal.TerminalSession
 import com.termux.terminal.TerminalSessionClient
+import com.termux.view.TerminalRenderer
 import id.or.oo.pr.engine.PdnTerminalSession
 import java.io.IOException
 import java.nio.charset.StandardCharsets
@@ -44,7 +44,7 @@ class PdnTerminalView @JvmOverloads constructor(
         override fun titleChanged(oldTitle: String?, newTitle: String?) = onTitleChanged(newTitle)
         override fun onCopyTextToClipboard(text: String) = copy(text)
         override fun onPasteTextFromClipboard() = paste()
-        override fun onBell() = performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+        override fun onBell() { performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }
         override fun onColorsChanged() = postInvalidateOnAnimation()
     }
     private var emulator: TerminalEmulator? = null
@@ -144,13 +144,11 @@ class PdnTerminalView @JvmOverloads constructor(
                 output,
                 columns,
                 rows,
-                ceil(renderer.fontWidth).toInt(),
-                renderer.fontLineSpacing,
                 TerminalEmulator.DEFAULT_TERMINAL_TRANSCRIPT_ROWS,
                 this,
             )
-        } else if (existing.columns != columns || existing.rows != rows) {
-            existing.resize(columns, rows, ceil(renderer.fontWidth).toInt(), renderer.fontLineSpacing)
+        } else if (existing.mColumns != columns || existing.mRows != rows) {
+            existing.resize(columns, rows)
         }
         emulator?.let { terminal ->
             while (pendingOutput.isNotEmpty()) {
@@ -270,11 +268,10 @@ class PdnTerminalView @JvmOverloads constructor(
     override fun onTitleChanged(changedSession: TerminalSession) = Unit
     override fun onSessionFinished(finishedSession: TerminalSession) = Unit
     override fun onCopyTextToClipboard(session: TerminalSession, text: String) = copy(text)
-    override fun onPasteTextFromClipboard(session: TerminalSession?) = paste()
-    override fun onBell(session: TerminalSession) = performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP)
+    override fun onPasteTextFromClipboard(session: TerminalSession) = paste()
+    override fun onBell(session: TerminalSession) { performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP) }
     override fun onColorsChanged(session: TerminalSession) = invalidate()
     override fun onTerminalCursorStateChange(state: Boolean) = invalidate()
-    override fun setTerminalShellPid(session: TerminalSession, pid: Int) = Unit
     override fun getTerminalCursorStyle(): Int = TerminalEmulator.TERMINAL_CURSOR_STYLE_BLOCK
     override fun logError(tag: String, message: String) = Unit
     override fun logWarn(tag: String, message: String) = Unit
@@ -283,6 +280,4 @@ class PdnTerminalView @JvmOverloads constructor(
     override fun logVerbose(tag: String, message: String) = Unit
     override fun logStackTraceWithMessage(tag: String, message: String, e: Exception) = Unit
     override fun logStackTrace(tag: String, e: Exception) = Unit
-    override fun hasLogLevelDebug(): Boolean = false
-    override fun hasLogLevelVerbose(): Boolean = false
 }

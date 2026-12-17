@@ -14,6 +14,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -227,7 +228,11 @@ fun LinuxTerminalScreen(modifier: Modifier = Modifier, onExit: () -> Unit) {
                     Text(if (installing) "下载、校验并解压 Ubuntu Base…" else "正在启动交互式 shell…")
                 }
             },
-            confirmButton = if (installing) ({ TextButton(onClick = { linux.cancelInstall(); installing = false; onExit() }) { Text("取消") } }) else ({}),
+            confirmButton = {
+                if (installing) {
+                    TextButton(onClick = { linux.cancelInstall(); installing = false; onExit() }) { Text("取消") }
+                }
+            },
         )
     }
 
