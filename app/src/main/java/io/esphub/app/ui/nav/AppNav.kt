@@ -46,6 +46,7 @@ import io.esphub.app.ui.monitor.MonitorScreen
 import io.esphub.app.ui.monitor.MonitorViewModel
 import io.esphub.app.ui.linux.LinuxCommandTestScreen
 import io.esphub.app.ui.linux.LinuxTerminalScreen
+import io.esphub.app.ui.linux.WorkspaceFilesScreen
 import io.esphub.app.ui.settings.LicensesScreen
 import io.esphub.app.ui.settings.SettingsScreen
 import kotlinx.coroutines.launch
@@ -66,6 +67,7 @@ private sealed interface AppRoute : NavKey {
     @Serializable data object Licenses : AppRoute
     @Serializable data object LinuxTerminal : AppRoute
     @Serializable data object LinuxCommandTest : AppRoute
+    @Serializable data object WorkspaceFiles : AppRoute
 }
 
 @Composable
@@ -100,6 +102,7 @@ fun AppNav(settingsRepository: SettingsRepository) {
                         onOpenLicenses = { backStack.add(AppRoute.Licenses) },
                         onOpenLinuxTerminal = { backStack.add(AppRoute.LinuxTerminal) },
                         onOpenLinuxCommandTest = { backStack.add(AppRoute.LinuxCommandTest) },
+                        onOpenWorkspaceFiles = { backStack.add(AppRoute.WorkspaceFiles) },
                     )
                 }
             }
@@ -118,6 +121,11 @@ fun AppNav(settingsRepository: SettingsRepository) {
             entry(AppRoute.LinuxCommandTest) {
                 SubScreen(titleRes = R.string.label_linux_command_test, onBack = back) { modifier ->
                     LinuxCommandTestScreen(modifier = modifier)
+                }
+            }
+            entry(AppRoute.WorkspaceFiles) {
+                SubScreen(titleRes = R.string.workspace_title, onBack = back) { modifier ->
+                    WorkspaceFilesScreen(modifier = modifier)
                 }
             }
         },

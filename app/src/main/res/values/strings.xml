@@ -98,4 +98,9 @@
     <string name="label_linux_command_test">Linux 命令测试</string>
     <string name="msg_linux_command_test_subtitle">无终端页面，在后台异步执行 Linux 命令</string>
     <string name="label_build_environment">编译</string>
+    <string name="workspace_title">Linux 工作区文件</string>
+    <string name="workspace_provider_title">ESPhub Workspace</string>
+    <string name="workspace_location">仅共享 ESPhub 的 Linux workspace，不会开放 Ubuntu 系统文件。</string>
+    <string name="workspace_file_manager_steps">在支持 Android 存储访问框架（SAF）的文件管理器中，选择“添加存储”或“添加本地存储”，然后在系统文件选择器中选择“ESPhub Workspace”并确认。之后即可浏览和编辑工作区文件。</string>
+    <string name="workspace_safety_note">文件管理器未显示 ESPhub Workspace 时，请更新或更换支持 SAF 文档提供程序的文件管理器。删除、改名和编辑会直接作用于 Linux 工作区中的文件。</string>
 </resources>

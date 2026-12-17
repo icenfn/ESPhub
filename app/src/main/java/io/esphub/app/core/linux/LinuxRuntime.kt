@@ -1,4 +1,4 @@
-package io.esphub.app.ui.linux
+package io.esphub.app.core.linux
 
 import android.content.Context
 import id.or.oo.pr.engine.PdnRuntime
@@ -8,27 +8,26 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicReference
 
-/** App-private paths for the embedded Ubuntu instance. */
 internal class LinuxRuntime(context: Context) {
     private val app = context.applicationContext
-    private val rootfsParent = File(app.filesDir, "linux/rootfs")
+    private val paths = LinuxPaths(app)
     private val host = object : ProotHost {
         override val nativeLibDir = File(app.applicationInfo.nativeLibraryDir)
-        override val prefixDir = File(app.filesDir, "linux/usr")
-        override val homeDir = File(app.filesDir, "linux/home")
+        override val prefixDir = paths.prefix
+        override val homeDir = paths.home
         override val cacheDir = File(app.cacheDir, "pdn")
         override val packageName = app.packageName
     }
 
     val runtime = PdnRuntime(
         host = host,
-        rootfsDir = rootfsParent,
-        projectDir = File(app.filesDir, "linux/workspace"),
+        rootfsDir = paths.rootfs,
+        projectDir = paths.workspace,
     )
 
     private val activeOperation = AtomicReference<Process?>(null)
 
-    fun isUbuntuInstalled(): Boolean = File(rootfsParent, "ubuntu/etc/os-release").isFile
+    fun isUbuntuInstalled(): Boolean = File(paths.rootfs, "ubuntu/etc/os-release").isFile
 
     suspend fun installUbuntu(mirror: String, onOutput: (String) -> Unit) {
         runPdnOperation(runtime.install("ubuntu", mirror = mirror), onOutput)

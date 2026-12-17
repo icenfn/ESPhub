@@ -55,6 +55,7 @@ fun SettingsScreen(
     onOpenLicenses: () -> Unit = {},
     onOpenLinuxTerminal: () -> Unit = {},
     onOpenLinuxCommandTest: () -> Unit = {},
+    onOpenWorkspaceFiles: () -> Unit = {},
 ) {
     val context = LocalContext.current
     var themeDialog by remember { mutableStateOf(false) }
@@ -110,6 +111,10 @@ fun SettingsScreen(
                 label = stringResource(R.string.label_linux_command_test),
                 subtitle = stringResource(R.string.msg_linux_command_test_subtitle),
             ) { onOpenLinuxCommandTest() }
+            ActionRow(
+                label = stringResource(R.string.workspace_title),
+                subtitle = stringResource(R.string.workspace_location),
+            ) { onOpenWorkspaceFiles() }
         }
 
         GroupHeader(stringResource(R.string.label_about))
