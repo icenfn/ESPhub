@@ -98,9 +98,15 @@
     <string name="label_linux_command_test">Linux 命令测试</string>
     <string name="msg_linux_command_test_subtitle">无终端页面，在后台异步执行 Linux 命令</string>
     <string name="label_build_environment">编译</string>
-    <string name="workspace_title">Linux 工作区文件</string>
+    <string name="workspace_title">共享存储（SAF）</string>
     <string name="workspace_provider_title">ESPhub Workspace</string>
-    <string name="workspace_location">仅共享 ESPhub 的 Linux workspace，不会开放 Ubuntu 系统文件。</string>
-    <string name="workspace_file_manager_steps">在支持 Android 存储访问框架（SAF）的文件管理器中，选择“添加存储”或“添加本地存储”，然后在系统文件选择器中选择“ESPhub Workspace”并确认。之后即可浏览和编辑工作区文件。</string>
-    <string name="workspace_safety_note">文件管理器未显示 ESPhub Workspace 时，请更新或更换支持 SAF 文档提供程序的文件管理器。删除、改名和编辑会直接作用于 Linux 工作区中的文件。</string>
+    <string name="workspace_location">用文件管理器访问 ESPhub 的 Linux 工作区</string>
+    <string name="workspace_mt_title">MT 管理器</string>
+    <string name="workspace_mt_step_1">打开侧栏，点击右上角菜单，选择“添加本地存储”。</string>
+    <string name="workspace_mt_step_2">在系统文件选择器中找到并选择“ESPhub Workspace”。</string>
+    <string name="workspace_mt_step_3">选择工作区目录并确认授权，之后即可在 MT 管理器中浏览和编辑文件。</string>
+    <string name="workspace_other_title">其他支持 SAF 的文件管理器</string>
+    <string name="workspace_other_step_1">使用“添加存储”“添加文档提供程序”或“打开文档树”等入口。</string>
+    <string name="workspace_other_step_2">在系统选择器中选择“ESPhub Workspace”并确认授权。</string>
+    <string name="workspace_safety_note">文件直接位于 Linux 工作区，终端可立即访问。此入口只共享工作区，不包含 Ubuntu 系统目录；无需 Root 或 Shizuku。若看不到 ESPhub Workspace，请确认文件管理器支持 SAF 文档提供程序。</string>
 </resources>

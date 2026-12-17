@@ -80,5 +80,6 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         with:
           generate_release_notes: true
+          overwrite_files: true
           files: |
             out/*.apk

@@ -177,29 +177,47 @@ fun LinuxTerminalScreen(
             },
         )
 
-        Row(
-            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+        Column(
+            Modifier.fillMaxWidth()
                 .background(androidx.compose.ui.graphics.Color(0xFF171C23))
                 .padding(horizontal = 3.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(2.dp),
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            KeyChip("退出", icon = Icons.AutoMirrored.Filled.ArrowBack) { confirmExit = true }
-            KeyChip("Esc", icon = Icons.Filled.Keyboard, label = "Esc") { terminalView.value?.sendEscape() }
-            KeyChip("Tab", icon = Icons.Filled.KeyboardTab) { terminalView.value?.sendTab() }
-            KeyChip("Ctrl", icon = Icons.Filled.Keyboard, label = "Ctrl", selected = controlModifier) {
-                controlModifier = !controlModifier
-                terminalView.value?.toggleControl()
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KeyChip("退出", icon = Icons.AutoMirrored.Filled.ArrowBack) { confirmExit = true }
+                KeyChip("Esc", icon = Icons.Filled.Keyboard, label = "Esc") { terminalView.value?.sendEscape() }
+                KeyChip("Tab", icon = Icons.Filled.KeyboardTab) { terminalView.value?.sendTab() }
+                KeyChip("退格", label = "⌫") { terminalView.value?.sendBackspace() }
+                KeyChip("Home", label = "Home") { terminalView.value?.sendHome() }
+                KeyChip("End", label = "End") { terminalView.value?.sendEnd() }
+                KeyChip("Ctrl", label = "Ctrl", selected = controlModifier) {
+                    controlModifier = !controlModifier
+                    terminalView.value?.toggleControl()
+                    terminalView.value?.ensureSoftInputVisible()
+                }
+                KeyChip("Alt", label = "Alt", selected = altModifier) {
+                    altModifier = !altModifier
+                    terminalView.value?.toggleAlt()
+                    terminalView.value?.ensureSoftInputVisible()
+                }
             }
-            KeyChip("Alt", icon = Icons.Filled.Keyboard, label = "Alt", selected = altModifier) {
-                altModifier = !altModifier
-                terminalView.value?.toggleAlt()
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                KeyChip("上", icon = Icons.Filled.ArrowUpward) { terminalView.value?.sendArrow("up") }
+                KeyChip("下", icon = Icons.Filled.ArrowDownward) { terminalView.value?.sendArrow("down") }
+                KeyChip("左", icon = Icons.AutoMirrored.Filled.ArrowBack) { terminalView.value?.sendArrow("left") }
+                KeyChip("右", icon = Icons.Filled.ArrowForward) { terminalView.value?.sendArrow("right") }
+                KeyChip("Ctrl+D", label = "Ctrl+D") { terminalView.value?.sendControlKey('d') }
+                KeyChip("Ctrl+Z", label = "Ctrl+Z") { terminalView.value?.sendControlKey('z') }
+                KeyChip("粘贴", icon = Icons.Filled.ContentPaste) { terminalView.value?.pasteFromClipboard() }
             }
-            KeyChip("上", icon = Icons.Filled.ArrowUpward) { terminalView.value?.sendArrow("up") }
-            KeyChip("下", icon = Icons.Filled.ArrowDownward) { terminalView.value?.sendArrow("down") }
-            KeyChip("左", icon = Icons.AutoMirrored.Filled.ArrowBack) { terminalView.value?.sendArrow("left") }
-            KeyChip("右", icon = Icons.Filled.ArrowForward) { terminalView.value?.sendArrow("right") }
-            KeyChip("粘贴", icon = Icons.Filled.ContentPaste) { terminalView.value?.pasteFromClipboard() }
         }
     }
 

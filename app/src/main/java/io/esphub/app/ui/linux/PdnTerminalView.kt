@@ -17,6 +17,8 @@ import android.view.GestureDetector
 import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
 import com.termux.terminal.TerminalSession
@@ -132,9 +134,22 @@ class PdnTerminalView @JvmOverloads constructor(
 
     fun toggleControl() { controlModifier = !controlModifier }
     fun toggleAlt() { altModifier = !altModifier }
+    fun ensureSoftInputVisible() {
+        requestFocus()
+        post {
+            if (ViewCompat.getRootWindowInsets(this)?.isVisible(WindowInsetsCompat.Type.ime()) != true) {
+                showSoftInput()
+            }
+        }
+    }
 
     fun sendEscape() = send("\u001b")
     fun sendTab() = send("\t")
+    fun sendBackspace() = send("\u007f")
+    fun sendHome() = send("\u001b[H")
+    fun sendEnd() = send("\u001b[F")
+    fun sendControlKey(key: Char) = send((key.uppercaseChar().code - 64).toChar().toString())
+    fun pasteFromClipboard() = paste()
     fun sendArrow(direction: String) {
         val suffix = when (direction) {
             "up" -> "A"
@@ -144,8 +159,6 @@ class PdnTerminalView @JvmOverloads constructor(
         }
         send("\u001b[$suffix")
     }
-
-    fun pasteFromClipboard() = paste()
 
     private fun sendUserText(text: String) {
         val output = StringBuilder(text.length + 1)
@@ -250,6 +263,8 @@ class PdnTerminalView @JvmOverloads constructor(
             override fun sendKeyEvent(event: KeyEvent): Boolean = this@PdnTerminalView.onKeyDown(event.keyCode, event)
         }
     }
+
+    override fun onCheckIsTextEditor(): Boolean = true
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         val sequence = when (keyCode) {
