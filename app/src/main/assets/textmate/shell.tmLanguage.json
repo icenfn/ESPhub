@@ -1,0 +1,11 @@
+{
+  "scopeName": "source.shell",
+  "patterns": [
+    { "name": "comment.line.number-sign.shell", "match": "#.*$" },
+    { "name": "string.quoted.double.shell", "begin": "\\\"", "end": "\\\"" },
+    { "name": "string.quoted.single.shell", "begin": "'", "end": "'" },
+    { "name": "keyword.control.shell", "match": "\\b(if|then|else|fi|for|in|do|done|case|esac|while|function|return)\\b" },
+    { "name": "constant.numeric.shell", "match": "\\b[0-9]+\\b" },
+    { "name": "entity.name.function.shell", "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()" }
+  ]
+}

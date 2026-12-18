@@ -10,6 +10,7 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Usb
@@ -44,6 +45,9 @@ import io.esphub.app.ui.flash.FlashScreen
 import io.esphub.app.ui.flash.FlashViewModel
 import io.esphub.app.ui.monitor.MonitorScreen
 import io.esphub.app.ui.monitor.MonitorViewModel
+import io.esphub.app.ui.project.ProjectEditorScreen
+import io.esphub.app.ui.project.ProjectFilesScreen
+import io.esphub.app.ui.project.ProjectsScreen
 import io.esphub.app.ui.linux.LinuxCommandTestScreen
 import io.esphub.app.ui.linux.LinuxTerminalScreen
 import io.esphub.app.ui.linux.WorkspaceFilesScreen
@@ -57,6 +61,7 @@ private data class MainDestination(val labelRes: Int, val icon: ImageVector)
 private val MainDestinations = listOf(
     MainDestination(R.string.label_flash, Icons.Filled.Download),
     MainDestination(R.string.label_monitor, Icons.Filled.Terminal),
+    MainDestination(R.string.label_projects, Icons.Filled.FolderOpen),
 )
 
 @Serializable
@@ -68,6 +73,8 @@ private sealed interface AppRoute : NavKey {
     @Serializable data object LinuxTerminal : AppRoute
     @Serializable data object LinuxCommandTest : AppRoute
     @Serializable data object WorkspaceFiles : AppRoute
+    @Serializable data class ProjectFiles(val path: String) : AppRoute
+    @Serializable data class ProjectEditor(val path: String) : AppRoute
 }
 
 @Composable
@@ -88,7 +95,12 @@ fun AppNav(settingsRepository: SettingsRepository) {
         entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
         entryProvider = entryProvider {
             entry(AppRoute.Home) {
-                HomeScreen(flashViewModel, monitorViewModel, onOpenSettings = { backStack.add(AppRoute.Options) })
+                HomeScreen(
+                    flashViewModel,
+                    monitorViewModel,
+                    onOpenSettings = { backStack.add(AppRoute.Options) },
+                    onOpenProject = { path -> backStack.add(AppRoute.ProjectFiles(path)) },
+                )
             }
             entry(AppRoute.Options) {
                 SubScreen(titleRes = R.string.label_options, onBack = back) { modifier ->
@@ -128,6 +140,14 @@ fun AppNav(settingsRepository: SettingsRepository) {
                     WorkspaceFilesScreen(modifier = modifier)
                 }
             }
+            entry<AppRoute.ProjectFiles> { route ->
+                SubScreen(titleRes = R.string.label_manage_files, onBack = back) { modifier ->
+                    ProjectFilesScreen(route.path) { path -> backStack.add(AppRoute.ProjectEditor(path)) }
+                }
+            }
+            entry<AppRoute.ProjectEditor> { route ->
+                ProjectEditorScreen(route.path, onBack = back)
+            }
         },
     )
 }
@@ -139,6 +159,7 @@ private fun HomeScreen(
     flashViewModel: FlashViewModel,
     monitorViewModel: MonitorViewModel,
     onOpenSettings: () -> Unit,
+    onOpenProject: (String) -> Unit,
 ) {
     val scope = rememberCoroutineScope()
     val pagerState = rememberPagerState(pageCount = { MainDestinations.size })
@@ -181,7 +202,8 @@ private fun HomeScreen(
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(padding)) { page ->
             when (page) {
                 0 -> FlashScreen(flashViewModel, monitorViewModel)
-                else -> MonitorScreen(monitorViewModel, flashViewModel)
+                1 -> MonitorScreen(monitorViewModel, flashViewModel)
+                else -> ProjectsScreen(onManage = { onOpenProject(it.directory.absolutePath) })
             }
         }
     }

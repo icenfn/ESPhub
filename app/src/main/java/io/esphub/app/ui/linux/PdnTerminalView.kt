@@ -60,6 +60,7 @@ class PdnTerminalView @JvmOverloads constructor(
     private var touchStartY = 0f
     private var controlModifier = false
     private var altModifier = false
+    var onModifiersChanged: (Boolean, Boolean) -> Unit = { _, _ -> }
     private data class Cell(val x: Int, val y: Int)
     private var selectionStart: Cell? = null
     private var selectionEnd: Cell? = null
@@ -132,8 +133,15 @@ class PdnTerminalView @JvmOverloads constructor(
         output.write(bytes, 0, bytes.size)
     }
 
-    fun toggleControl() { controlModifier = !controlModifier }
-    fun toggleAlt() { altModifier = !altModifier }
+    fun toggleControl(): Boolean {
+        controlModifier = !controlModifier
+        return controlModifier
+    }
+
+    fun toggleAlt(): Boolean {
+        altModifier = !altModifier
+        return altModifier
+    }
     fun ensureSoftInputVisible() {
         requestFocus()
         post {
@@ -148,7 +156,6 @@ class PdnTerminalView @JvmOverloads constructor(
     fun sendBackspace() = send("\u007f")
     fun sendHome() = send("\u001b[H")
     fun sendEnd() = send("\u001b[F")
-    fun sendControlKey(key: Char) = send((key.uppercaseChar().code - 64).toChar().toString())
     fun pasteFromClipboard() = paste()
     fun sendArrow(direction: String) {
         val suffix = when (direction) {
@@ -162,7 +169,6 @@ class PdnTerminalView @JvmOverloads constructor(
 
     private fun sendUserText(text: String) {
         val output = StringBuilder(text.length + 1)
-        var prefixAlt = altModifier
         val normalizedText = text.replace("\r\n", "\n")
         normalizedText.forEach { char ->
             if (char == '\n' || char == '\r') {
@@ -173,12 +179,18 @@ class PdnTerminalView @JvmOverloads constructor(
                 emitEnter()
                 return@forEach
             }
+            val prefixAlt = altModifier
+            val applyControl = controlModifier
+            if (prefixAlt || applyControl) {
+                altModifier = false
+                controlModifier = false
+                onModifiersChanged(false, false)
+            }
             if (prefixAlt) {
                 output.append('\u001b')
-                prefixAlt = false
             }
             val upper = char.uppercaseChar()
-            output.append(if (controlModifier && upper in '@'..'_') (upper.code - 64).toChar() else char)
+            output.append(if (applyControl && upper in '@'..'_') (upper.code - 64).toChar() else char)
         }
         if (output.isNotEmpty()) send(output.toString())
     }

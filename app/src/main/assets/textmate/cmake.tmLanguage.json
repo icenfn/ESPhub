@@ -1,0 +1,9 @@
+{
+  "scopeName": "source.cmake",
+  "patterns": [
+    { "name": "comment.line.number-sign.cmake", "match": "#.*$" },
+    { "name": "string.quoted.double.cmake", "begin": "\\\"", "end": "\\\"" },
+    { "name": "keyword.control.cmake", "match": "\\b(project|cmake_minimum_required|add_executable|add_library|target_link_libraries|include|set|if|else|endif|foreach|endforeach)\\b" },
+    { "name": "entity.name.function.cmake", "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()" }
+  ]
+}

@@ -24,7 +24,7 @@ android {
         applicationId = "io.esphub.app"
         minSdk = 28
         targetSdk = 36
-        versionCode = 2
+        versionCode = 1
         versionName = "0.1.0"
         ndk { abiFilters += "arm64-v8a" }
         vectorDrawables { useSupportLibrary = true }
@@ -58,6 +58,7 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
     }
     kotlinOptions {
         jvmTarget = "17"
@@ -71,6 +72,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
     val composeBom = platform("androidx.compose:compose-bom:2025.12.01")
     implementation(composeBom)
     implementation("androidx.compose.ui:ui")
@@ -95,6 +97,9 @@ dependencies {
     implementation("com.github.mik3y:usb-serial-for-android:3.12.0")
     implementation("io.github.emerladd:pdn-engine:1.0.0")
     implementation("com.termux.termux-app:terminal-view:0.118.0")
+    implementation(platform("io.github.rosemoe:editor-bom:0.24.4"))
+    implementation("io.github.rosemoe:editor")
+    implementation("io.github.rosemoe:language-textmate")
 
     implementation("org.slf4j:slf4j-api:2.0.20")
     implementation("uk.uuid.slf4j:slf4j-android:2.0.20-0")

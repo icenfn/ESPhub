@@ -1,0 +1,11 @@
+{
+  "languages": [
+    { "name": "cpp", "scopeName": "source.cpp", "grammar": "textmate/cpp.tmLanguage.json" },
+    { "name": "json", "scopeName": "source.json", "grammar": "textmate/json.tmLanguage.json" },
+    { "name": "cmake", "scopeName": "source.cmake", "grammar": "textmate/cmake.tmLanguage.json" }
+    ,{ "name": "shell", "scopeName": "source.shell", "grammar": "textmate/shell.tmLanguage.json" }
+    ,{ "name": "yaml", "scopeName": "source.yaml", "grammar": "textmate/yaml.tmLanguage.json" }
+    ,{ "name": "toml", "scopeName": "source.toml", "grammar": "textmate/toml.tmLanguage.json" }
+    ,{ "name": "markdown", "scopeName": "text.html.markdown", "grammar": "textmate/markdown.tmLanguage.json" }
+  ]
+}

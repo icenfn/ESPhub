@@ -4,6 +4,7 @@
     <string name="app_name">ESPhub</string>
     <string name="label_flash">烧录</string>
     <string name="label_monitor">监视器</string>
+    <string name="label_projects">项目</string>
     <string name="label_options">设置</string>
     <string name="label_board">设备</string>
     <string name="label_firmware_file">固件文件</string>
@@ -38,9 +39,9 @@
     <string name="monitor_control_signals">控制信号</string>
     <string name="monitor_settings">设置</string>
     <string name="monitor_status">状态</string>
-    <string name="label_general">常规</string>
-    <string name="label_theme">主题</string>
-    <string name="msg_theme_subtitle">选择主题</string>
+    <string name="label_appearance">外观</string>
+    <string name="label_theme_mode">主题模式</string>
+    <string name="msg_theme_subtitle">选择主题模式</string>
     <string name="label_version">版本</string>
     <string name="label_about">关于</string>
     <string name="label_delete">删除</string>
@@ -56,7 +57,7 @@
     <string name="label_auto_reset">自动复位</string>
     <string name="msg_auto_reset_subtitle">烧录前通过 DTR/RTS 自动让芯片进入下载模式</string>
     <string name="label_auto">自动</string>
-    <string name="label_theme_color">主题色</string>
+    <string name="label_theme_color_name">主题颜色</string>
     <string name="accent_green">绿色</string>
     <string name="accent_blue">蓝色</string>
     <string name="accent_violet">紫色</string>
@@ -89,6 +90,7 @@
     <string name="label_refresh">刷新</string>
     <string name="msg_licenses_hint">以下第三方组件按各自许可证提供，点击任意一行可打开对应项目主页。</string>
     <string name="label_back">返回</string>
+    <string name="label_manage_files">管理文件</string>
     <string name="label_error_detail">日志详情</string>
     <string name="label_open_project">打开项目主页</string>
     <string name="label_test_log">写入测试日志</string>
@@ -109,4 +111,35 @@
     <string name="workspace_other_step_1">使用“添加存储”“添加文档提供程序”或“打开文档树”等入口。</string>
     <string name="workspace_other_step_2">在系统选择器中选择“ESPhub Workspace”并确认授权。</string>
     <string name="workspace_safety_note">文件直接位于 Linux 工作区，终端可立即访问。此入口只共享工作区，不包含 Ubuntu 系统目录；无需 Root 或 Shizuku。若看不到 ESPhub Workspace，请确认文件管理器支持 SAF 文档提供程序。</string>
+    <string name="project_import">导入项目 ZIP</string>
+    <string name="project_empty">还没有项目</string>
+    <string name="project_empty_subtitle">从本地 ZIP 导入 ESP-IDF、CMake 或其他 Linux 项目</string>
+    <string name="project_import_failed">导入项目失败</string>
+    <string name="project_export_failed">导出项目失败</string>
+    <string name="project_delete_failed">删除项目失败</string>
+    <string name="project_manage_files">管理文件</string>
+    <string name="project_export_zip">导出 ZIP</string>
+    <string name="project_properties">属性</string>
+    <string name="project_delete">删除项目</string>
+    <string name="project_delete_title">删除项目？</string>
+    <string name="project_delete_message">确定删除项目“%1$s”及其全部文件吗？</string>
+    <string name="project_properties_message">项目：%1$s
+类型：%2$s
+文件：%3$d 个
+大小：%4$s
+路径：%5$s</string>
+    <string name="file_open">打开文件</string>
+    <string name="file_create">新建文件</string>
+    <string name="file_create_folder">新建文件夹</string>
+    <string name="file_rename">重命名</string>
+    <string name="file_delete">删除</string>
+    <string name="file_delete_message">确定删除“%1$s”及其内容吗？</string>
+    <string name="file_save">保存</string>
+    <string name="file_undo">撤销</string>
+    <string name="file_redo">重做</string>
+    <string name="file_search">搜索</string>
+    <string name="file_search_previous">上一个匹配</string>
+    <string name="file_search_next">下一个匹配</string>
+    <string name="file_replace">替换</string>
+    <string name="file_replace_all">全部替换</string>
 </resources>

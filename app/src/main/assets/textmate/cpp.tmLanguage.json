@@ -1,0 +1,22 @@
+{
+  "scopeName": "source.cpp",
+  "patterns": [
+    { "include": "#comment" },
+    { "include": "#string" },
+    { "include": "#number" },
+    { "include": "#keyword" },
+    { "name": "entity.name.function.cpp", "match": "\\b[A-Za-z_][A-Za-z0-9_]*(?=\\s*\\()" }
+  ],
+  "repository": {
+    "comment": { "patterns": [
+      { "name": "comment.line.double-slash.cpp", "match": "//.*$" },
+      { "name": "comment.block.cpp", "begin": "/\\*", "end": "\\*/" }
+    ] },
+    "string": { "patterns": [
+      { "name": "string.quoted.double.cpp", "begin": "\\\"", "end": "\\\"" },
+      { "name": "string.quoted.single.cpp", "begin": "'", "end": "'" }
+    ] },
+    "number": { "name": "constant.numeric.cpp", "match": "\\b[0-9]+(\\.[0-9]+)?[fFlLuU]?\\b" },
+    "keyword": { "name": "keyword.control.cpp", "match": "\\b(if|else|for|while|return|class|struct|namespace|using|const|static|void|int|char|float|double|bool|include|define|public|private|protected|template|auto|constexpr)\\b" }
+  }
+}

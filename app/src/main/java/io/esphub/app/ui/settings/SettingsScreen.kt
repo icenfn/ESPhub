@@ -69,7 +69,7 @@ fun SettingsScreen(
         runCatching {
             val info = context.packageManager.getPackageInfo(context.packageName, 0)
             if (android.os.Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-        }.getOrDefault(2L)
+        }.getOrDefault(1L)
     }
 
     val themeLabel = when (settings.themeMode) {
@@ -82,18 +82,22 @@ fun SettingsScreen(
         modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        GroupHeader(stringResource(R.string.label_general))
+        GroupHeader(stringResource(R.string.label_appearance))
         SectionCard {
             ActionRow(
-                label = stringResource(R.string.label_theme),
+                label = stringResource(R.string.label_theme_mode),
                 subtitle = stringResource(R.string.msg_theme_subtitle),
                 value = themeLabel,
             ) { themeDialog = true }
             AccentColorRow(
-                label = stringResource(R.string.label_theme_color),
+                label = stringResource(R.string.label_theme_color_name),
                 subtitle = stringResource(R.string.msg_theme_color_subtitle),
                 color = currentAccentSeed(settings.accentKey),
             ) { accentDialog = true }
+        }
+
+        GroupHeader(stringResource(R.string.label_flash))
+        SectionCard {
             SwitchRow(
                 label = stringResource(R.string.label_auto_reset),
                 subtitle = stringResource(R.string.msg_auto_reset_subtitle),
@@ -143,7 +147,7 @@ fun SettingsScreen(
         )
         AlertDialog(
             onDismissRequest = { themeDialog = false },
-            title = { Text(stringResource(R.string.label_theme)) },
+            title = { Text(stringResource(R.string.label_theme_mode)) },
             text = {
                 Column {
                     options.forEach { (label, value) ->
@@ -166,7 +170,7 @@ fun SettingsScreen(
         var pendingKey by remember { mutableStateOf(settings.accentKey) }
         AlertDialog(
             onDismissRequest = { accentDialog = false },
-            title = { Text(stringResource(R.string.label_theme_color)) },
+            title = { Text(stringResource(R.string.label_theme_color_name)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     Accent.entries.chunked(4).forEach { row ->

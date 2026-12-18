@@ -4,7 +4,6 @@ import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,7 +17,6 @@ import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -164,12 +162,20 @@ fun LinuxTerminalScreen(
             factory = { viewContext ->
                 PdnTerminalView(viewContext).also { view ->
                     terminalView.value = view
+                    view.onModifiersChanged = { controlActive, altActive ->
+                        controlModifier = controlActive
+                        altModifier = altActive
+                    }
                     terminalSession?.let(view::attach)
                     while (pendingOutput.isNotEmpty()) view.feed(pendingOutput.removeFirst())
                 }
             },
             update = { view ->
                 terminalView.value = view
+                view.onModifiersChanged = { controlActive, altActive ->
+                    controlModifier = controlActive
+                    altModifier = altActive
+                }
                 terminalSession?.let(view::attach)
                 if (pendingOutput.isNotEmpty()) {
                     while (pendingOutput.isNotEmpty()) view.feed(pendingOutput.removeFirst())
@@ -184,38 +190,34 @@ fun LinuxTerminalScreen(
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 KeyChip("退出", icon = Icons.AutoMirrored.Filled.ArrowBack) { confirmExit = true }
                 KeyChip("Esc", icon = Icons.Filled.Keyboard, label = "Esc") { terminalView.value?.sendEscape() }
                 KeyChip("Tab", icon = Icons.Filled.KeyboardTab) { terminalView.value?.sendTab() }
-                KeyChip("退格", label = "⌫") { terminalView.value?.sendBackspace() }
-                KeyChip("Home", label = "Home") { terminalView.value?.sendHome() }
-                KeyChip("End", label = "End") { terminalView.value?.sendEnd() }
                 KeyChip("Ctrl", label = "Ctrl", selected = controlModifier) {
-                    controlModifier = !controlModifier
-                    terminalView.value?.toggleControl()
+                    controlModifier = terminalView.value?.toggleControl() ?: !controlModifier
                     terminalView.value?.ensureSoftInputVisible()
                 }
                 KeyChip("Alt", label = "Alt", selected = altModifier) {
-                    altModifier = !altModifier
-                    terminalView.value?.toggleAlt()
+                    altModifier = terminalView.value?.toggleAlt() ?: !altModifier
                     terminalView.value?.ensureSoftInputVisible()
                 }
             }
             Row(
-                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                KeyChip("上", icon = Icons.Filled.ArrowUpward) { terminalView.value?.sendArrow("up") }
-                KeyChip("下", icon = Icons.Filled.ArrowDownward) { terminalView.value?.sendArrow("down") }
+                KeyChip("退格", label = "⌫") { terminalView.value?.sendBackspace() }
+                KeyChip("Home", label = "Home") { terminalView.value?.sendHome() }
                 KeyChip("左", icon = Icons.AutoMirrored.Filled.ArrowBack) { terminalView.value?.sendArrow("left") }
+                KeyChip("下", icon = Icons.Filled.ArrowDownward) { terminalView.value?.sendArrow("down") }
+                KeyChip("上", icon = Icons.Filled.ArrowUpward) { terminalView.value?.sendArrow("up") }
                 KeyChip("右", icon = Icons.Filled.ArrowForward) { terminalView.value?.sendArrow("right") }
-                KeyChip("Ctrl+D", label = "Ctrl+D") { terminalView.value?.sendControlKey('d') }
-                KeyChip("Ctrl+Z", label = "Ctrl+Z") { terminalView.value?.sendControlKey('z') }
+                KeyChip("End", label = "End") { terminalView.value?.sendEnd() }
                 KeyChip("粘贴", icon = Icons.Filled.ContentPaste) { terminalView.value?.pasteFromClipboard() }
             }
         }

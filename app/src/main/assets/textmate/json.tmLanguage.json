@@ -1,0 +1,10 @@
+{
+  "scopeName": "source.json",
+  "patterns": [
+    { "name": "comment.line.double-slash.json", "match": "//.*$" },
+    { "name": "string.quoted.double.json", "match": "\\\"(?:\\\\.|[^\\\"])*\\\"(?=\\s*:)" },
+    { "name": "string.quoted.double.json", "match": "\\\"(?:\\\\.|[^\\\"])*\\\"" },
+    { "name": "constant.numeric.json", "match": "-?\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b" },
+    { "name": "constant.language.json", "match": "\\b(true|false|null)\\b" }
+  ]
+}

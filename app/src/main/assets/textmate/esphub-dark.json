@@ -1,0 +1,12 @@
+{
+  "name": "ESPhub Dark",
+  "settings": [
+    { "settings": { "background": "#0F1319", "foreground": "#D7DEE8" } },
+    { "scope": "comment", "settings": { "foreground": "#718096" } },
+    { "scope": "string", "settings": { "foreground": "#9AE6B4" } },
+    { "scope": "constant.numeric", "settings": { "foreground": "#F6AD55" } },
+    { "scope": "keyword", "settings": { "foreground": "#90CDF4" } },
+    { "scope": "entity.name.function", "settings": { "foreground": "#FBD38D" } },
+    { "scope": "variable", "settings": { "foreground": "#D6BCFA" } }
+  ]
+}
