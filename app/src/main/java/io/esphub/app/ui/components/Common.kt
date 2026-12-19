@@ -46,7 +46,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.size
 
-/** 各页统一使用的圆角分组容器，卡片底色取自 surfaceVariant，随主题色一起变化。 */
+/** 各页统一使用的圆角分组容器，通过不透明的中性灰底色区分层次。 */
 @Composable
 fun SectionCard(
     title: String? = null,
@@ -57,7 +57,7 @@ fun SectionCard(
 ) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f)),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = MaterialTheme.shapes.large,
     ) {

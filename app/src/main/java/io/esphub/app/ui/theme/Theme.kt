@@ -72,12 +72,8 @@ private fun tone(hue: Float, lightness: Float, saturation: Float): Color {
 }
 
 /**
- * 由一个种子色推导整套 ColorScheme。
- *
- * 必须把所有角色都填满：MaterialTheme 的默认值是紫色调方案，
- * 只要 secondaryContainer、surfaceContainer 系列还留着默认值，
- * 底部导航选中胶囊、卡片、输入框就会不受主题色影响，看起来像"只换了一半颜色"。
- * 中性色也带上少量种子色相，整屏才会跟着一起偏色。
+ * 种子色只影响强调色；页面、容器、文字和边框使用固定中性灰阶。
+ * 关闭表面的强调色叠加，避免导航栏或有海拔的容器重新染上主题色。
  */
 private fun schemeFor(seed: Color, dark: Boolean): ColorScheme {
     val hsv = FloatArray(3)
@@ -88,8 +84,6 @@ private fun schemeFor(seed: Color, dark: Boolean): ColorScheme {
     val secondaryHue = (hue + 22f) % 360f
     val tertiaryHue = (hue + 46f) % 360f
     val errorHue = 5f
-    val neutral = chroma * 0.10f
-    val neutralVariant = chroma * 0.17f
 
     return if (dark) {
         val primary = tone(hue, 0.90f, chroma * 0.72f)
@@ -122,25 +116,25 @@ private fun schemeFor(seed: Color, dark: Boolean): ColorScheme {
             onError = tone(errorHue, 0.14f, 0.80f),
             errorContainer = tone(errorHue, 0.28f, 0.72f),
             onErrorContainer = tone(errorHue, 0.94f, 0.58f),
-            background = Color.Transparent,
-            onBackground = tone(hue, 0.94f, neutral * 0.3f),
-            surface = tone(hue, 0.11f, neutral),
-            onSurface = tone(hue, 0.94f, neutral * 0.3f),
-            surfaceVariant = tone(hue, 0.30f, neutralVariant),
-            onSurfaceVariant = tone(hue, 0.80f, neutralVariant),
-            surfaceDim = tone(hue, 0.06f, neutral),
-            surfaceBright = tone(hue, 0.24f, neutral),
-            surfaceContainerLowest = tone(hue, 0.04f, neutral),
-            surfaceContainerLow = tone(hue, 0.10f, neutral),
-            surfaceContainer = tone(hue, 0.13f, neutral),
-            surfaceContainerHigh = tone(hue, 0.18f, neutral),
-            surfaceContainerHighest = tone(hue, 0.23f, neutral),
-            outline = tone(hue, 0.62f, neutralVariant),
-            outlineVariant = tone(hue, 0.32f, neutralVariant),
-            inverseSurface = tone(hue, 0.94f, neutral * 0.3f),
-            inverseOnSurface = tone(hue, 0.16f, neutral),
+            background = Color(0xFF121212),
+            onBackground = Color(0xFFE6E6E6),
+            surface = Color(0xFF121212),
+            onSurface = Color(0xFFE6E6E6),
+            surfaceVariant = Color(0xFF2C2C2C),
+            onSurfaceVariant = Color(0xFFBFBFBF),
+            surfaceDim = Color(0xFF121212),
+            surfaceBright = Color(0xFF383838),
+            surfaceContainerLowest = Color(0xFF0D0D0D),
+            surfaceContainerLow = Color(0xFF181818),
+            surfaceContainer = Color(0xFF1E1E1E),
+            surfaceContainerHigh = Color(0xFF252525),
+            surfaceContainerHighest = Color(0xFF2C2C2C),
+            outline = Color(0xFF8F8F8F),
+            outlineVariant = Color(0xFF444444),
+            inverseSurface = Color(0xFFE6E6E6),
+            inverseOnSurface = Color(0xFF242424),
             inversePrimary = tone(hue, 0.62f, chroma * 0.80f),
-            surfaceTint = primary,
+            surfaceTint = Color.Transparent,
             scrim = Color(0xFF000000),
         )
     } else {
@@ -174,25 +168,25 @@ private fun schemeFor(seed: Color, dark: Boolean): ColorScheme {
             onError = tone(errorHue, 0.99f, 0.10f),
             errorContainer = tone(errorHue, 0.92f, 0.55f),
             onErrorContainer = tone(errorHue, 0.16f, 0.80f),
-            background = Color.Transparent,
-            onBackground = tone(hue, 0.14f, neutral),
-            surface = tone(hue, 0.99f, neutral * 0.4f),
-            onSurface = tone(hue, 0.14f, neutral),
-            surfaceVariant = tone(hue, 0.92f, neutralVariant),
-            onSurfaceVariant = tone(hue, 0.30f, neutralVariant),
-            surfaceDim = tone(hue, 0.94f, neutral * 0.6f),
-            surfaceBright = tone(hue, 1.00f, neutral * 0.3f),
-            surfaceContainerLowest = tone(hue, 1.00f, neutral * 0.2f),
-            surfaceContainerLow = tone(hue, 0.98f, neutral * 0.5f),
-            surfaceContainer = tone(hue, 0.96f, neutral * 0.6f),
-            surfaceContainerHigh = tone(hue, 0.94f, neutral * 0.7f),
-            surfaceContainerHighest = tone(hue, 0.92f, neutralVariant),
-            outline = tone(hue, 0.52f, neutralVariant),
-            outlineVariant = tone(hue, 0.86f, neutralVariant),
-            inverseSurface = tone(hue, 0.16f, neutral),
-            inverseOnSurface = tone(hue, 0.96f, neutral * 0.3f),
+            background = Color(0xFFFAFAFA),
+            onBackground = Color(0xFF1C1C1C),
+            surface = Color(0xFFFAFAFA),
+            onSurface = Color(0xFF1C1C1C),
+            surfaceVariant = Color(0xFFE8E8E8),
+            onSurfaceVariant = Color(0xFF505050),
+            surfaceDim = Color(0xFFE0E0E0),
+            surfaceBright = Color(0xFFFAFAFA),
+            surfaceContainerLowest = Color(0xFFFFFFFF),
+            surfaceContainerLow = Color(0xFFF5F5F5),
+            surfaceContainer = Color(0xFFF0F0F0),
+            surfaceContainerHigh = Color(0xFFEBEBEB),
+            surfaceContainerHighest = Color(0xFFE6E6E6),
+            outline = Color(0xFF757575),
+            outlineVariant = Color(0xFFCCCCCC),
+            inverseSurface = Color(0xFF2C2C2C),
+            inverseOnSurface = Color(0xFFF0F0F0),
             inversePrimary = tone(hue, 0.85f, chroma * 0.60f),
-            surfaceTint = primary,
+            surfaceTint = Color.Transparent,
             scrim = Color(0xFF000000),
         )
     }

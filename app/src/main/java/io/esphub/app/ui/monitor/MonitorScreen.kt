@@ -96,7 +96,7 @@ fun MonitorScreen(viewModel: MonitorViewModel, flashViewModel: io.esphub.app.ui.
     }
 
     Scaffold(
-        containerColor = Color.Transparent,
+        containerColor = MaterialTheme.colorScheme.background,
         snackbarHost = { SnackbarHost(snackbarHostState) },
     ) { padding ->
         Column(
