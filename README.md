@@ -1,6 +1,6 @@
 <div align="center">
-  <img src="docs/logo.svg" alt="ESPhub" width="720" />
-  <p>面向 ESP32 的离线烧录、串口监视与 Linux 项目工作台</p>
+  <img src="docs/logo.svg" alt="ESPhub 开源 ESP32 工具箱 / Open-source ESP32 toolkit" width="900" />
+  <p>开源 ESP32 工具箱 · Open-source ESP32 toolkit</p>
 </div>
 
 ESPhub 是一个纯 Kotlin + Jetpack Compose Android 应用。它不需要后端，不申请网络权限，也不包含第三方遥测。
