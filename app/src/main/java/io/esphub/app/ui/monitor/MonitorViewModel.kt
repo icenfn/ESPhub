@@ -19,9 +19,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.withContext
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,7 +43,14 @@ data class MonitorUiState(
     val quickCommands: List<QuickCommand> = emptyList(),
     val snackbar: String? = null,
     val showSettings: Boolean = false,
-    val controlSignals: Boolean = true,
+)
+
+data class LineEntry(
+    val id: Long,
+    val text: String,
+    val isRx: Boolean,
+    val timestampMs: Long,
+    val bytes: ByteArray = text.toByteArray(),
 )
 
 class MonitorViewModel(app: Application) : AndroidViewModel(app) {
@@ -61,7 +65,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private var idCounter = 0L
     private val allLines = ArrayDeque<LineEntry>()
     private val maxLines = 5000
-    private val visibleCap = maxLines
+    private val visibleCap = 600
     private val pending = ArrayDeque<LineEntry>()
     private var dropped = 0
     private var flushScheduled = false
@@ -154,23 +158,19 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         val list = UsbHub.devices(getApplication()).map { device ->
             byId[device.deviceId] ?: Triple(device.deviceId, 0, UsbSerialProberCompat.label(device))
         }
-        _state.update { s -> s.copy(devices = list, selectedDeviceId = s.selectedDeviceId?.takeIf { id -> list.any { it.first == id } } ?: list.firstOrNull()?.first) }
+        _state.update { it.copy(devices = list, selectedDeviceId = it.selectedDeviceId ?: list.firstOrNull()?.first) }
     }
 
     fun selectDevice(deviceId: Int) = _state.update { it.copy(selectedDeviceId = deviceId) }
     fun setBaudInput(value: String) = _state.update { it.copy(baudRateInput = value) }
     fun applyBaudRate() {
-        val v = _state.value.baudRateInput.toIntOrNull()?.takeIf { it in 300..4_000_000 } ?: run {
-            notify("波特率应为 300–4000000 的整数")
-            return
-        }
+        val v = _state.value.baudRateInput.toIntOrNull() ?: return
         _state.update { it.copy(baudRate = v) }
         monitor.setBaudRate(v)
     }
 
     fun toggleConnection() {
         val s = _state.value
-        if (s.connection is MonitorConnectionState.Connecting) return
         if (monitor.isConnected) {
             monitor.disconnect()
             return
@@ -181,21 +181,12 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
-                _state.update { it.copy(connection = MonitorConnectionState.Connecting(deviceId.toString())) }
-                val device = UsbHub.devices(getApplication()).firstOrNull { it.deviceId == deviceId }
-                if (device == null || !UsbHub.requestPermission(getApplication(), device)) {
-                    _state.update { it.copy(connection = MonitorConnectionState.Disconnected, snackbar = "未获得 USB 访问权限") }
-                    return@launch
-                }
-                withContext(Dispatchers.IO) { monitor.connect(usbManager, deviceId, 0, s.baudRate) }
-                _state.update { it.copy(controlSignals = true) }
-            } catch (t: CancellationException) {
-                throw t
+                monitor.connect(usbManager, deviceId, 0, s.baudRate)
             } catch (t: PortOccupiedException) {
-                _state.update { it.copy(connection = MonitorConnectionState.Error("串口被其他功能占用"), snackbar = "串口被其他功能占用：${t.message ?: ""}") }
+                _state.update { it.copy(snackbar = "串口被其他功能占用：${t.message ?: ""}") }
             } catch (t: Throwable) {
                 ErrorLogStore.log(getApplication(), Level.Error, "Serial monitor", t.message ?: "Serial monitor connection failed", t)
-                _state.update { it.copy(connection = MonitorConnectionState.Error(t.message ?: "连接失败"), snackbar = t.message) }
+                _state.update { it.copy(snackbar = t.message) }
             }
         }
     }
@@ -212,11 +203,9 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     fun setInput(value: String) = _state.update { it.copy(input = value) }
     fun setShowSettings(value: Boolean) = _state.update { it.copy(showSettings = value) }
     fun consumeSnackbar() = _state.update { it.copy(snackbar = null) }
-    fun notify(message: String) = _state.update { it.copy(snackbar = message) }
 
     fun setControlSignals(high: Boolean) {
         monitor.setControlSignals(dtr = high, rts = high)
-        _state.update { it.copy(controlSignals = high) }
     }
 
     fun clearBuffer() {
@@ -225,25 +214,24 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun send(text: String = _state.value.input, hex: Boolean = _state.value.hexMode, newline: Boolean = _state.value.newline) {
-        if (text.isEmpty()) return
-        if (!monitor.isConnected) { notify("请先连接串口"); return }
+        if (text.isBlank()) return
         viewModelScope.launch {
-            try {
-                val payload = if (hex) MonitorLogTools.parseHex(text) else text.toByteArray()
-                withContext(Dispatchers.IO) { monitor.send(payload, newline) }
-                if (monitor.state.value is MonitorConnectionState.Connected && text == _state.value.input) _state.update { it.copy(input = "") }
-            } catch (t: CancellationException) {
-                throw t
-            } catch (t: IllegalArgumentException) {
-                notify("HEX 格式无效，请输入完整的十六进制字节，例如 01 02 FF")
-            }
+            val payload = if (hex) parseHex(text) else text.toByteArray()
+            monitor.send(payload, newline)
+            if (text == _state.value.input) _state.update { it.copy(input = "") }
         }
     }
 
-    fun addQuickCommand(label: String, payload: String, hex: Boolean, appendNewline: Boolean = true) {
+    private fun parseHex(text: String): ByteArray {
+        val clean = text.replace(" ", "").replace("0x", "", ignoreCase = true).replace(",", "")
+        if (clean.length % 2 != 0) return text.toByteArray()
+        return clean.chunked(2).mapNotNull { it.toIntOrNull(16)?.toByte() }.toByteArray()
+    }
+
+    fun addQuickCommand(label: String, payload: String, hex: Boolean) {
         viewModelScope.launch {
             db.quickCommandDao().upsert(
-                QuickCommand(label = label, payload = payload, hex = hex, appendNewline = appendNewline, sortOrder = _state.value.quickCommands.size),
+                QuickCommand(label = label, payload = payload, hex = hex, sortOrder = _state.value.quickCommands.size),
             )
         }
     }
