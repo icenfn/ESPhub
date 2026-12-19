@@ -89,6 +89,15 @@ fun AppNav(settingsRepository: SettingsRepository) {
     val flashViewModel: FlashViewModel = viewModel()
     val monitorViewModel: MonitorViewModel = viewModel()
 
+    androidx.compose.runtime.LaunchedEffect(settings) {
+        flashViewModel.setUseStub(settings.useStub)
+        flashViewModel.setCompress(settings.useStub && settings.compressFirmware)
+        flashViewModel.setResetStrategy(
+            if (settings.resetStrategy == "No") io.esphub.app.core.model.ResetStrategy.Manual
+            else io.esphub.app.core.model.ResetStrategy.Classic,
+        )
+    }
+
     val back: () -> Unit = { if (backStack.size > 1) backStack.removeLastOrNull() }
 
     NavDisplay(
@@ -112,6 +121,8 @@ fun AppNav(settingsRepository: SettingsRepository) {
                         onThemeMode = { scope.launch { settingsRepository.setThemeMode(it) } },
                         onAccentKey = { scope.launch { settingsRepository.setAccentKey(it) } },
                         onAutoReset = { scope.launch { settingsRepository.setResetStrategy(if (it) "Classic" else "No") } },
+                        onUseStub = { scope.launch { settingsRepository.setUseStub(it) } },
+                        onCompressFirmware = { scope.launch { settingsRepository.setCompressFirmware(it) } },
                         onOpenDiagnostics = { backStack.add(AppRoute.Diagnostics) },
                         onOpenLicenses = { backStack.add(AppRoute.Licenses) },
                         onOpenLinuxTerminal = { backStack.add(AppRoute.LinuxTerminal) },

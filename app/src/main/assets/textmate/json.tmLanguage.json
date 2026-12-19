@@ -2,8 +2,9 @@
   "scopeName": "source.json",
   "patterns": [
     { "name": "comment.line.double-slash.json", "match": "//.*$" },
-    { "name": "string.quoted.double.json", "match": "\\\"(?:\\\\.|[^\\\"])*\\\"(?=\\s*:)" },
-    { "name": "string.quoted.double.json", "match": "\\\"(?:\\\\.|[^\\\"])*\\\"" },
+    { "name": "comment.block.json", "begin": "/\\*", "end": "\\*/" },
+    { "name": "variable.other.key.json", "match": "\"(?:\\\\.|[^\"\\\\])*\"(?=\\s*:)" },
+    { "name": "string.quoted.double.json", "begin": "\"", "end": "\"", "patterns": [{ "name": "constant.character.escape.json", "match": "\\\\(?:[\"\\\\/bfnrt]|u[0-9a-fA-F]{4})" }] },
     { "name": "constant.numeric.json", "match": "-?\\b[0-9]+(?:\\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\\b" },
     { "name": "constant.language.json", "match": "\\b(true|false|null)\\b" }
   ]

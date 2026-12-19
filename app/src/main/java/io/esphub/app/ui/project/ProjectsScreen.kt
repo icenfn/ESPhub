@@ -78,6 +78,8 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
     var showImportOptions by remember { mutableStateOf(false) }
     var gitDialog by remember { mutableStateOf(false) }
     var gitUrl by remember { mutableStateOf("") }
+    var needsLinux by remember { mutableStateOf(false) }
+    val linux = remember(context) { LinuxRuntime(context) }
     val refresh = { scope.launch { projects = repository.list() } }
 
     LaunchedEffect(Unit) { refresh() }
@@ -200,10 +202,17 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
                 },
                 onGit = {
                     showImportOptions = false
-                    gitDialog = true
+                    if (linux.isUbuntuInstalled()) gitDialog = true else needsLinux = true
                 },
             )
         }
+    }
+
+    if (needsLinux) {
+        io.esphub.app.ui.linux.LinuxInstallDialog(
+            onInstalled = { needsLinux = false; gitDialog = true },
+            onDismiss = { needsLinux = false },
+        )
     }
 
     if (gitDialog) {
@@ -230,7 +239,7 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
                         scope.launch {
                             runCatching {
                                 val name = repository.nextGitDirectoryName(url)
-                                LinuxRuntime(context).cloneGit(url, name)
+                                linux.cloneGit(url, name)
                             }.onFailure { error = it.message ?: context.getString(R.string.project_import_failed) }
                             busy = false
                             refresh()

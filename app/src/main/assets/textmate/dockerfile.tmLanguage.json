@@ -1,0 +1,10 @@
+{
+  "scopeName": "source.dockerfile",
+  "patterns": [
+    { "name": "comment.line.dockerfile", "match": "^\\s*#.*$" },
+    { "name": "keyword.control.dockerfile", "match": "(?i:^\\s*(FROM|RUN|CMD|LABEL|MAINTAINER|EXPOSE|ENV|ADD|COPY|ENTRYPOINT|VOLUME|USER|WORKDIR|ARG|ONBUILD|STOPSIGNAL|HEALTHCHECK|SHELL)\\b|\\bAS\\b)" },
+    { "name": "variable.other.dockerfile", "match": "\\$\\{[^}]+\\}|\\$[A-Za-z_]\\w*" },
+    { "name": "string.quoted.dockerfile", "begin": "(\"|')", "end": "\\1", "patterns": [{ "name": "constant.character.escape.dockerfile", "match": "\\\\." }] },
+    { "name": "constant.numeric.dockerfile", "match": "\\b[0-9]+\\b" }
+  ]
+}

@@ -7,6 +7,10 @@
     { "scope": "constant.numeric", "settings": { "foreground": "#F6AD55" } },
     { "scope": "keyword", "settings": { "foreground": "#90CDF4" } },
     { "scope": "entity.name.function", "settings": { "foreground": "#FBD38D" } },
-    { "scope": "variable", "settings": { "foreground": "#D6BCFA" } }
+    { "scope": "variable", "settings": { "foreground": "#D6BCFA" } },
+    { "scope": "storage.type, entity.name.type, support.type", "settings": { "foreground": "#81E6D9" } },
+    { "scope": "constant.language, constant.character", "settings": { "foreground": "#F6AD55" } },
+    { "scope": "entity.name.tag, entity.name.section", "settings": { "foreground": "#90CDF4" } },
+    { "scope": "entity.other.attribute-name, support.function", "settings": { "foreground": "#FBD38D" } }
   ]
 }

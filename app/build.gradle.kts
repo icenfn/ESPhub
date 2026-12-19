@@ -105,4 +105,5 @@ dependencies {
     implementation(platform("io.github.rosemoe:editor-bom:0.24.7"))
     implementation("io.github.rosemoe:editor")
     implementation("io.github.rosemoe:language-textmate")
+    testImplementation("junit:junit:4.13.2")
 }

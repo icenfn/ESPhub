@@ -1,0 +1,12 @@
+{
+  "scopeName": "source.ini",
+  "patterns": [
+    { "name": "comment.line.ini", "match": "^[ \\t]*[;#!].*$" },
+    { "name": "entity.name.section.ini", "match": "^\\s*\\[[^\\]]+\\]" },
+    { "name": "variable.other.key.ini", "match": "^\\s*(?:export\\s+)?[^\\s=:]+(?=\\s*[=:])" },
+    { "name": "string.quoted.ini", "begin": "(\"|')", "end": "\\1|$", "patterns": [{ "name": "constant.character.escape.ini", "match": "\\\\." }] },
+    { "name": "constant.language.ini", "match": "(?i:\\b(true|false|yes|no|on|off|null)\\b)" },
+    { "name": "constant.numeric.ini", "match": "\\b[0-9]+(\\.[0-9]+)?\\b" },
+    { "name": "variable.other.ini", "match": "\\$\\{[^}]+\\}|\\$[A-Za-z_]\\w*" }
+  ]
+}

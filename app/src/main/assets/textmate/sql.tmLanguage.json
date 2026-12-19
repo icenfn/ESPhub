@@ -1,0 +1,13 @@
+{
+  "scopeName": "source.sql",
+  "patterns": [
+    { "name": "comment.line.sql", "match": "--.*$" },
+    { "name": "comment.block.sql", "begin": "/\\*", "end": "\\*/" },
+    { "name": "string.quoted.single.sql", "begin": "'", "end": "'(?!')", "patterns": [{ "match": "''" }] },
+    { "name": "string.quoted.identifier.sql", "begin": "(\"|`)", "end": "\\1" },
+    { "name": "keyword.control.sql", "match": "(?i:\\b(select|from|where|insert|into|values|update|set|delete|create|alter|drop|table|view|index|database|primary|foreign|key|references|constraint|unique|not|null|default|join|inner|left|right|full|outer|on|as|and|or|in|is|like|between|exists|order|group|by|having|limit|offset|union|all|distinct|begin|commit|rollback|case|when|then|else|end|with|asc|desc)\\b)" },
+    { "name": "storage.type.sql", "match": "(?i:\\b(int|integer|bigint|smallint|real|double|float|decimal|numeric|varchar|char|text|blob|boolean|date|time|timestamp)\\b)" },
+    { "name": "constant.numeric.sql", "match": "\\b[0-9]+(\\.[0-9]+)?\\b" },
+    { "name": "entity.name.function.sql", "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()" }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "scopeName": "text.xml",
+  "patterns": [
+    { "name": "comment.block.xml", "begin": "<!--", "end": "-->" },
+    { "name": "string.unquoted.cdata.xml", "begin": "<!\\[CDATA\\[", "end": "\\]\\]>" },
+    { "name": "meta.tag.xml", "begin": "</?[A-Za-z_:][\\w:.-]*|<\\?xml", "end": "\\??/?>", "beginCaptures": { "0": { "name": "entity.name.tag.xml" } }, "patterns": [
+      { "name": "string.quoted.xml", "begin": "(\"|')", "end": "\\1" },
+      { "name": "entity.other.attribute-name.xml", "match": "[\\w:.-]+(?=\\s*=)" }
+    ] },
+    { "name": "constant.character.entity.xml", "match": "&[A-Za-z0-9#]+;" },
+    { "name": "keyword.declaration.xml", "match": "<![^>]*>" }
+  ]
+}

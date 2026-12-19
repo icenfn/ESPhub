@@ -177,4 +177,6 @@
     <string name="file_search_next">下一个匹配</string>
     <string name="file_replace">替换</string>
     <string name="file_replace_all">全部替换</string>
+    <string name="project_toggle_files">展开或收起文件栏</string>
+    <string name="project_close_files">收起文件栏</string>
 </resources>

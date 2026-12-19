@@ -24,6 +24,20 @@ import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Undo
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -35,7 +49,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -79,6 +92,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     var pendingClose by remember { mutableStateOf<String?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
     var saveError by remember { mutableStateOf<String?>(null) }
+    val drawerState = rememberDrawerState(DrawerValue.Open)
 
     fun openFile(path: String) {
         val file = File(path).canonicalFile
@@ -86,6 +100,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
         val canonicalPath = file.path
         if (canonicalPath !in tabs) tabs.add(canonicalPath)
         activePath = canonicalPath
+        scope.launch { drawerState.close() }
         if (isImageFile(canonicalPath)) {
             loading.remove(canonicalPath)
         } else if (canonicalPath !in documents && loading[canonicalPath] != true) {
@@ -125,12 +140,16 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     }
 
     fun requestExit() {
+        if (drawerState.isOpen) {
+            scope.launch { drawerState.close() }
+            return
+        }
         if (pendingClose != null) return
         if (dirty.values.any { it }) confirmExit = true else onBack()
     }
 
     BackHandler(enabled = true) {
-        requestExit()
+        if (drawerState.isOpen) scope.launch { drawerState.close() } else requestExit()
     }
 
     Scaffold(
@@ -159,6 +178,11 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
                     }
                 },
                 actions = {
+                    IconButton(onClick = {
+                        scope.launch { if (drawerState.isOpen) drawerState.close() else drawerState.open() }
+                    }) {
+                        Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.project_toggle_files))
+                    }
                     IconButton(
                         onClick = { activePath?.let { path -> scope.launch { saveFile(path) } } },
                         enabled = activePath?.let { dirty[it] == true } == true,
@@ -169,15 +193,18 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
             )
         },
     ) { scaffoldPadding ->
-        Row(Modifier.fillMaxSize().padding(scaffoldPadding)) {
-            Surface(
-                Modifier.fillMaxHeight().width(276.dp),
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
-            ) {
-                ProjectFilesScreen(projectPath = project.path, onOpenFile = ::openFile)
-            }
-            VerticalDivider()
-            Column(Modifier.fillMaxHeight().weight(1f)) {
+        ModalNavigationDrawer(
+            modifier = Modifier.fillMaxSize().padding(scaffoldPadding),
+            drawerState = drawerState,
+            gesturesEnabled = drawerState.isOpen,
+            drawerContent = {
+                ModalDrawerSheet(Modifier.fillMaxWidth(0.85f).widthIn(max = 320.dp)) {
+                    ProjectFilesScreen(projectPath = project.path, onOpenFile = ::openFile,
+                        onClose = { scope.launch { drawerState.close() } })
+                }
+            },
+        ) {
+            Column(Modifier.fillMaxSize()) {
                 if (tabs.isNotEmpty()) {
                     Row(
                         Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
@@ -219,7 +246,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
                     loading[selectedPath] == true -> Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
                         Text(stringResource(R.string.project_file_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
-                    isImageFile(selectedPath) -> ImagePreview(selectedPath, Modifier.weight(1f))
+                    isImageFile(selectedPath) -> key(selectedPath) { ImagePreview(selectedPath, Modifier.weight(1f)) }
                     documents[selectedPath] != null -> key(selectedPath) {
                         ProjectEditorPane(
                             filePath = selectedPath,
@@ -306,20 +333,61 @@ private fun EmptyEditorMessage(modifier: Modifier = Modifier) {
 
 @Composable
 private fun ImagePreview(filePath: String, modifier: Modifier = Modifier) {
+    var scale by remember(filePath) { mutableStateOf(1f) }
+    var offset by remember(filePath) { mutableStateOf(Offset.Zero) }
+    var viewport by remember { mutableStateOf(IntSize.Zero) }
     val bitmap by produceState<Bitmap?>(initialValue = null, filePath) {
-        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(filePath) }
+        value = withContext(Dispatchers.IO) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(filePath, bounds)
+            val options = BitmapFactory.Options().apply {
+                while (bounds.outWidth / inSampleSize > 4096 || bounds.outHeight / inSampleSize > 4096) inSampleSize *= 2
+            }
+            BitmapFactory.decodeFile(filePath, options)
+        }
     }
     if (bitmap == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text(stringResource(R.string.project_file_open_failed), color = MaterialTheme.colorScheme.error)
         }
     } else {
-        Image(
-            bitmap = bitmap!!.asImageBitmap(),
-            contentDescription = File(filePath).name,
-            modifier = modifier.fillMaxSize().padding(12.dp),
-            contentScale = ContentScale.Fit,
-        )
+        val image = bitmap!!
+        fun bounded(pan: Offset, zoom: Float): Offset {
+            val fit = minOf(viewport.width.toFloat() / image.width, viewport.height.toFloat() / image.height)
+            val x = ((image.width * fit * zoom - viewport.width) / 2).coerceAtLeast(0f)
+            val y = ((image.height * fit * zoom - viewport.height) / 2).coerceAtLeast(0f)
+            return Offset(pan.x.coerceIn(-x, x), pan.y.coerceIn(-y, y))
+        }
+        Box(modifier.fillMaxSize().clipToBounds()
+            .onSizeChanged { viewport = it; offset = bounded(offset, scale) }
+            .pointerInput(filePath) {
+                detectTapGestures(onDoubleTap = {
+                    scale = if (scale > 1f) 1f else 2f
+                    offset = Offset.Zero
+                })
+            }
+            .pointerInput(filePath, viewport) {
+                detectTransformGestures { centroid, pan, zoom, _ ->
+                    val next = (scale * zoom).coerceIn(1f, 8f)
+                    val focus = centroid - Offset(viewport.width / 2f, viewport.height / 2f)
+                    offset = bounded((offset - focus) * (next / scale) + focus + pan, next)
+                    scale = next
+                }
+            }) {
+            Image(
+                bitmap = image.asImageBitmap(),
+                contentDescription = File(filePath).name,
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    scaleX = scale; scaleY = scale
+                    translationX = offset.x; translationY = offset.y
+                },
+                contentScale = ContentScale.Fit,
+            )
+            Surface(Modifier.align(Alignment.TopEnd).padding(12.dp), shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.surfaceContainer) {
+                TextButton(onClick = { scale = 1f; offset = Offset.Zero }) { Text("${(scale * 100).toInt()}% · 复位") }
+            }
+        }
     }
 }
 
@@ -423,19 +491,7 @@ private fun isImageFile(path: String): Boolean = File(path).extension.lowercase(
 )
 
 private fun configureSyntax(editor: CodeEditor, file: File) {
-    val scope = when (file.name.lowercase()) {
-        "cmakelists.txt" -> "source.cmake"
-        else -> when (file.extension.lowercase()) {
-            "c", "h", "cpp", "cc", "cxx", "hpp" -> "source.cpp"
-            "json" -> "source.json"
-            "cmake" -> "source.cmake"
-            "sh", "bash", "zsh", "fish" -> "source.shell"
-            "yml", "yaml" -> "source.yaml"
-            "toml" -> "source.toml"
-            "md", "markdown" -> "text.html.markdown"
-            else -> null
-        }
-    } ?: return
+    val scope = io.esphub.app.core.project.EditorSyntax.scopeFor(file.name) ?: return
     runCatching {
         editor.colorScheme = io.github.rosemoe.sora.langs.textmate.TextMateColorScheme.create(
             io.github.rosemoe.sora.langs.textmate.registry.ThemeRegistry.getInstance(),

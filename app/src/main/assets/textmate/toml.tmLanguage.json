@@ -4,9 +4,10 @@
     { "name": "comment.line.number-sign.toml", "match": "#.*$" },
     { "name": "entity.name.section.toml", "match": "^\\s*\\[+[^\\]]+\\]" },
     { "name": "variable.other.key.toml", "match": "^\\s*[A-Za-z_][A-Za-z0-9_.-]*(?=\\s*=)" },
-    { "name": "string.quoted.double.toml", "begin": "\\\"", "end": "\\\"" },
+    { "name": "string.quoted.multi.toml", "begin": "(\"\"\"|''')", "end": "\\1", "patterns": [{ "name": "constant.character.escape.toml", "match": "\\\\." }] },
+    { "name": "string.quoted.double.toml", "begin": "\\\"", "end": "\\\"", "patterns": [{ "name": "constant.character.escape.toml", "match": "\\\\." }] },
     { "name": "string.quoted.single.toml", "begin": "'", "end": "'" },
-    { "name": "constant.numeric.toml", "match": "\\b[0-9]+(?:\\.[0-9]+)?\\b" },
+    { "name": "constant.numeric.toml", "match": "[+-]?\\b(0[xob][0-9a-fA-F_]+|[0-9][0-9_]*(?:\\.[0-9_]+)?(?:[eE][+-]?[0-9_]+)?|inf|nan)\\b" },
     { "name": "constant.language.toml", "match": "\\b(true|false)\\b" }
   ]
 }

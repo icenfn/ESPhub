@@ -22,6 +22,9 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -59,7 +62,6 @@ import io.esphub.app.ui.components.GroupHeader
 import io.esphub.app.ui.components.MetaChip
 import io.esphub.app.ui.components.ProgressSheet
 import io.esphub.app.ui.components.SectionCard
-import io.esphub.app.ui.components.SwitchRow
 import io.esphub.app.ui.monitor.MonitorViewModel
 import io.esphub.app.ui.theme.HexInputKeyboard
 import java.io.File
@@ -89,7 +91,7 @@ fun FlashScreen(viewModel: FlashViewModel, monitorViewModel: MonitorViewModel) {
 
     Box(Modifier.fillMaxSize()) {
         Column(
-            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             GroupHeader(stringResource(R.string.label_firmware_file))
@@ -133,21 +135,6 @@ fun FlashScreen(viewModel: FlashViewModel, monitorViewModel: MonitorViewModel) {
                     display = { it.toString() },
                     onSelect = { viewModel.setBaudRate(it) },
                 )
-                SwitchRow(
-                    label = stringResource(R.string.label_stub_mode),
-                    subtitle = stringResource(R.string.msg_stub_mode_introduce),
-                    checked = state.useStub,
-                ) { on ->
-                    viewModel.setUseStub(on)
-                    // 高速组件没跑起来时压缩写入没有意义，一起关掉
-                    if (!on) viewModel.setCompress(false)
-                }
-                SwitchRow(
-                    label = stringResource(R.string.label_compress_firmware),
-                    subtitle = stringResource(R.string.msg_compress_firmware_introduce),
-                    checked = state.compress,
-                    enabled = state.useStub,
-                ) { viewModel.setCompress(it) }
             }
 
         }
@@ -206,42 +193,64 @@ fun FlashScreen(viewModel: FlashViewModel, monitorViewModel: MonitorViewModel) {
     }
 }
 
-/** 单个固件条目：名称、大小，下面一行元信息标签，地址单独强调。 */
+/** 每个文件独立成卡，元信息与可编辑地址分层展示。 */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun FirmwareRow(file: FirmwareFile, onEdit: () -> Unit, onRemove: () -> Unit) {
     val kind = file.meta?.kind ?: file.detectedKind
-    Column(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text(
-                    file.name,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                Text(
-                    "%s · %s".format(file.size.humanSize(), "0x" + file.address.toString(16).uppercase()),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surface,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
+                    Icon(Icons.Filled.Description, contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(10.dp).size(22.dp))
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        file.name,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        file.size.humanSize(),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                IconButton(onClick = onRemove) {
+                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.label_delete))
+                }
             }
-            IconButton(onClick = onEdit) {
-                Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.label_edit_address))
+            Surface(
+                onClick = onEdit,
+                shape = MaterialTheme.shapes.small,
+                color = MaterialTheme.colorScheme.primaryContainer,
+                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            ) {
+                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("0x" + file.address.toString(16).uppercase(), fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.labelLarge)
+                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.label_edit_address), modifier = Modifier.size(16.dp))
+                }
             }
-            IconButton(onClick = onRemove) {
-                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.label_delete))
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                MetaChip(kindLabel(kind))
+                file.meta?.target?.let { MetaChip(it) }
+                file.meta?.idfVersion?.let { MetaChip("IDF $it") }
+                file.meta?.buildTime?.let { MetaChip(it) }
             }
-        }
-        FlowRow(
-            Modifier.fillMaxWidth().padding(top = 4.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            MetaChip(kindLabel(kind), emphasized = true)
-            file.meta?.target?.let { MetaChip(it) }
-            file.meta?.idfVersion?.let { MetaChip("IDF $it") }
-            file.meta?.buildTime?.let { MetaChip(it) }
         }
     }
 }

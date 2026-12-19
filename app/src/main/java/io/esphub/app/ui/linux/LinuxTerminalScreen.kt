@@ -28,7 +28,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -89,11 +88,8 @@ fun LinuxTerminalScreen(
     val scope = rememberCoroutineScope()
     val terminalView = remember { mutableStateOf<PdnTerminalView?>(null) }
     val pendingOutput = remember { ArrayDeque<ByteArray>() }
-    var mirror by remember { mutableStateOf(LinuxRuntime.MIRROR_OFFICIAL) }
     var needsInstall by remember { mutableStateOf(false) }
     var confirmExit by remember { mutableStateOf(false) }
-    var installing by remember { mutableStateOf(false) }
-    var installMessage by remember { mutableStateOf("正在准备 Ubuntu…") }
     var error by remember { mutableStateOf<String?>(null) }
     var sessionStarting by remember { mutableStateOf(false) }
     var terminalSession by remember { mutableStateOf<PdnTerminalSession?>(null) }
@@ -282,70 +278,23 @@ fun LinuxTerminalScreen(
     }
 
     if (needsInstall) {
-        AlertDialog(
-            onDismissRequest = { needsInstall = false; onExit() },
-            title = { Text("需要安装 Ubuntu Base") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("首次使用需下载 Ubuntu 24.04 ARM64 Base，${LinuxRuntime.UBUNTU_ARCHIVE_SIZE}。还需要预留解压空间。请选择下载源：")
-                    SourceChoice("Ubuntu 官方源", LinuxRuntime.MIRROR_OFFICIAL, mirror) { mirror = it }
-                    SourceChoice("清华大学 TUNA 镜像", LinuxRuntime.MIRROR_TUNA, mirror) { mirror = it }
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    needsInstall = false
-                    installing = true
-                    installMessage = "正在下载并安装 Ubuntu…"
-                    scope.launch {
-                        try {
-                            linux.installUbuntu(mirror) { line ->
-                                val text = line.lowercase()
-                                val stage = when {
-                                    "download" in text || "下载" in text -> "正在下载 Ubuntu Base…"
-                                    "extract" in text || "unpack" in text || "解压" in text -> "正在解压并安装 Ubuntu…"
-                                    "verif" in text || "sha256" in text || "校验" in text -> "正在校验 Ubuntu Base…"
-                                    else -> null
-                                }
-                                if (stage != null) {
-                                    scope.launch(Dispatchers.Main) { installMessage = stage }
-                                }
-                            }
-                            installing = false
-                            startTerminal()
-                        } catch (failure: Exception) {
-                            installing = false
-                            error = failure.message ?: "Ubuntu 安装失败"
-                        }
-                    }
-                }) { Text("确认并安装") }
-            },
-            dismissButton = { TextButton(onClick = { needsInstall = false; onExit() }) { Text("取消并退出") } },
+        LinuxInstallDialog(
+            onInstalled = { needsInstall = false; startTerminal() },
+            onDismiss = { needsInstall = false; onExit() },
         )
     }
 
-    if (installing || sessionStarting) {
+    if (sessionStarting) {
         AlertDialog(
             onDismissRequest = {},
-            title = { Text(if (installing) "正在准备 Ubuntu" else "正在启动终端") },
+            title = { Text("正在启动终端") },
             text = {
-                if (installing) {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-                        Text(installMessage)
-                    }
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        CircularProgressIndicator()
-                        Text("正在启动交互式 shell…")
-                    }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    CircularProgressIndicator()
+                    Text("正在启动交互式 shell…")
                 }
             },
-            confirmButton = {
-                if (installing) {
-                    TextButton(onClick = { linux.cancelInstall(); installing = false; onExit() }) { Text("取消") }
-                }
-            },
+            confirmButton = {},
         )
     }
 
@@ -363,14 +312,6 @@ fun LinuxTerminalScreen(
                 }) { Text(if (isArm64) "重试" else "返回") }
             },
         )
-    }
-}
-
-@Composable
-private fun SourceChoice(label: String, value: String, selected: String, onSelect: (String) -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        androidx.compose.material3.RadioButton(selected = selected == value, onClick = { onSelect(value) })
-        Text(label)
     }
 }
 

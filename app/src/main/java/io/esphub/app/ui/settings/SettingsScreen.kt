@@ -35,6 +35,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import io.esphub.app.core.linux.LinuxRuntime
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -66,6 +68,8 @@ fun SettingsScreen(
     onThemeMode: (String) -> Unit,
     onAccentKey: (String) -> Unit,
     onAutoReset: (Boolean) -> Unit,
+    onUseStub: (Boolean) -> Unit,
+    onCompressFirmware: (Boolean) -> Unit,
     onOpenDiagnostics: () -> Unit = {},
     onOpenLicenses: () -> Unit = {},
     onOpenLinuxTerminal: () -> Unit = {},
@@ -81,6 +85,12 @@ fun SettingsScreen(
     var removeEnvironmentDialog by remember { mutableStateOf(false) }
     var removingEnvironment by remember { mutableStateOf(false) }
     var environmentError by remember { mutableStateOf<String?>(null) }
+    val linux = remember(context) { LinuxRuntime(context) }
+    var linuxInstalled by remember { mutableStateOf(linux.isUbuntuInstalled()) }
+    LifecycleResumeEffect(linux) {
+        linuxInstalled = linux.isUbuntuInstalled()
+        onPauseOrDispose { }
+    }
 
     val versionName = remember {
             runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0" }.getOrDefault("0.1.0")
@@ -126,6 +136,17 @@ fun SettingsScreen(
                 checked = settings.resetStrategy != "No",
                 icon = Icons.Filled.Refresh,
             ) { onAutoReset(it) }
+            SwitchRow(
+                label = stringResource(R.string.label_stub_mode),
+                subtitle = stringResource(R.string.msg_stub_mode_introduce),
+                checked = settings.useStub,
+            ) { onUseStub(it) }
+            SwitchRow(
+                label = stringResource(R.string.label_compress_firmware),
+                subtitle = stringResource(R.string.msg_compress_firmware_introduce),
+                checked = settings.useStub && settings.compressFirmware,
+                enabled = settings.useStub,
+            ) { onCompressFirmware(it) }
         }
 
         GroupHeader(stringResource(R.string.label_build_environment))
@@ -145,11 +166,13 @@ fun SettingsScreen(
                 subtitle = stringResource(R.string.workspace_location),
                 icon = Icons.Filled.FolderOpen,
             ) { onOpenWorkspaceFiles() }
-            ActionRow(
-                label = stringResource(R.string.label_delete_linux_environment),
-                subtitle = stringResource(R.string.msg_delete_linux_environment_subtitle),
-                icon = Icons.Filled.Delete,
-            ) { removeEnvironmentDialog = true }
+            if (linuxInstalled) {
+                ActionRow(
+                    label = stringResource(R.string.label_delete_linux_environment),
+                    subtitle = stringResource(R.string.msg_delete_linux_environment_subtitle),
+                    icon = Icons.Filled.Delete,
+                ) { removeEnvironmentDialog = true }
+            }
         }
 
         GroupHeader(stringResource(R.string.label_about))
@@ -250,7 +273,10 @@ fun SettingsScreen(
                         environmentError = null
                         scope.launch {
                             runCatching { onDeleteLinuxEnvironment() }
-                                .onSuccess { removeEnvironmentDialog = false }
+                                .onSuccess {
+                                    removeEnvironmentDialog = false
+                                    linuxInstalled = linux.isUbuntuInstalled()
+                                }
                                 .onFailure {
                                     environmentError = it.message ?: context.getString(R.string.msg_delete_linux_environment_failed)
                                     removeEnvironmentDialog = false

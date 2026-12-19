@@ -1,0 +1,16 @@
+{
+  "scopeName": "source.java",
+  "patterns": [
+    { "name": "comment.line.double-slash.java", "match": "//.*$" },
+    { "name": "comment.block.java", "begin": "/\\*", "end": "\\*/" },
+    { "name": "string.quoted.multi.java", "begin": "\"\"\"", "end": "\"\"\"" },
+    { "name": "string.quoted.java", "begin": "(\"|')", "end": "\\1|$", "patterns": [{ "name": "constant.character.escape.java", "match": "\\\\." }] },
+    { "name": "storage.type.java", "match": "\\b(boolean|byte|char|double|float|int|long|short|void|var)\\b" },
+    { "name": "keyword.control.java", "match": "\\b(abstract|assert|break|case|catch|class|const|continue|default|do|else|enum|extends|final|finally|for|if|implements|import|instanceof|interface|native|new|package|private|protected|public|record|return|sealed|static|strictfp|super|switch|synchronized|this|throw|throws|transient|try|volatile|while|yield)\\b" },
+    { "name": "constant.language.java", "match": "\\b(true|false|null)\\b" },
+    { "name": "entity.name.function.annotation.java", "match": "@[\\w.]+" },
+    { "name": "entity.name.type.java", "match": "\\b[A-Z][A-Za-z_0-9]*\\b" },
+    { "name": "constant.numeric.java", "match": "\\b(0[xX][0-9a-fA-F_]+|[0-9][0-9_]*(\\.[0-9_]+)?([eE][+-]?[0-9_]+)?[fFdDlL]?)\\b" },
+    { "name": "entity.name.function.java", "match": "\\b[A-Za-z_]\\w*(?=\\s*\\()" }
+  ]
+}

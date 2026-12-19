@@ -59,8 +59,8 @@ jobs:
           gradle-version: "9.5.0"
           cache-disabled: false
 
-      - name: Build release APK
-        run: gradle --no-daemon :app:assembleRelease
+      - name: Test and build release APK
+        run: gradle --no-daemon :app:testReleaseUnitTest :app:assembleRelease
 
       - name: Verify the signing certificate is the committed one
         run: |
