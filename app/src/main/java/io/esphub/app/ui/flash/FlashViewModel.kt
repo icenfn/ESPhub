@@ -7,7 +7,7 @@ import androidx.lifecycle.viewModelScope
 import io.esphub.app.R
 import io.esphub.app.core.diagnostics.ErrorLogStore
 import io.esphub.app.core.diagnostics.Level
-import io.esphub.app.core.esp.EspFlasher
+import io.esphub.app.core.esp.EspFlashEngine
 import io.esphub.app.core.serial.UsbHub
 import io.esphub.app.core.serial.UsbSerialProberCompat
 import io.esphub.app.core.esp.FirmwareParser
@@ -70,7 +70,7 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
 
     private val usbManager: UsbManager =
         app.getSystemService(Application.USB_SERVICE) as UsbManager
-    private var flasher: EspFlasher? = null
+    private var flasher: EspFlashEngine? = null
 
     private var unwatch: (() -> Unit)? = null
 
@@ -172,11 +172,11 @@ class FlashViewModel(app: Application) : AndroidViewModel(app) {
             _state.update { it.copy(busy = true, error = null, logs = emptyList(), status = FlashStatus.Stage(FlashStage.Preparing, 0, "准备连接")) }
                         try {
                 SerialPortCoordinator.requestPort("flash-$deviceId", SerialPortCoordinator.PortOccupant.Flasher) {
-                    val f = EspFlasher(getApplication(), usbManager) { st -> applyStatus(st) }
+                    val f = EspFlashEngine(getApplication(), usbManager) { st -> applyStatus(st) }
                     flasher = f
                     val reset = s.resetStrategy
                     f.open(deviceId, 0, s.baudRate, reset)
-                    f.connect(s.chip, useStub = s.useStub)
+                    f.connect(s.chip, enableStub = s.useStub)
                     val info = f.readChipInfo()
                     _state.update { it.copy(connected = true, chipInfo = info) }
                     val config = FlashConfig(
