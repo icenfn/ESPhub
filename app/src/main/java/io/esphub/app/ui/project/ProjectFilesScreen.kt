@@ -16,6 +16,7 @@ import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Folder
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.InsertDriveFile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -48,7 +49,11 @@ private enum class FileOperation { CREATE_FILE, CREATE_FOLDER, RENAME, DELETE }
 @Composable
 fun ProjectFilesScreen(
     projectPath: String,
+    selectedFilePath: String? = null,
     onOpenFile: (String) -> Unit,
+    canDeletePath: (String) -> Boolean = { true },
+    onFileDeleted: (String) -> Unit = {},
+    onFileRenamed: (String, String) -> Unit = { _, _ -> },
 ) {
     val project = remember(projectPath) { File(projectPath).canonicalFile }
     val expanded = remember(projectPath) { mutableStateMapOf(project.absolutePath to true) }
@@ -59,6 +64,11 @@ fun ProjectFilesScreen(
     var deleteTarget by remember { mutableStateOf<File?>(null) }
     val entries = remember(project.absolutePath, refreshKey, expanded.toMap()) { buildTree(project, expanded) }
 
+    fun beginOperation(target: File, next: FileOperation) {
+        operationTarget = target
+        operation = next
+    }
+
     Column(Modifier.fillMaxSize()) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -66,6 +76,12 @@ fun ProjectFilesScreen(
         ) {
             Icon(Icons.Filled.Folder, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
             Text(project.name, Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleMedium)
+            IconButton(onClick = { beginOperation(project, FileOperation.CREATE_FILE) }) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.file_create))
+            }
+            IconButton(onClick = { beginOperation(project, FileOperation.CREATE_FOLDER) }) {
+                Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.file_create_folder))
+            }
             IconButton(onClick = { refreshKey++ }) { Icon(Icons.Filled.Refresh, contentDescription = stringResource(R.string.label_refresh)) }
         }
         LazyColumn(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(1.dp)) {
@@ -88,7 +104,13 @@ fun ProjectFilesScreen(
                         contentDescription = null,
                         tint = if (file.isDirectory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Text(file.name, Modifier.padding(start = 10.dp), maxLines = 1)
+                    Text(
+                        file.name,
+                        Modifier.padding(start = 10.dp),
+                        maxLines = 1,
+                        color = if (file.absolutePath == selectedFilePath) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface,
+                    )
                 }
             }
         }
@@ -106,6 +128,7 @@ fun ProjectFilesScreen(
                 onCreateFile = { operationTarget = target; actionTarget = null; operation = FileOperation.CREATE_FILE },
                 onCreateFolder = { operationTarget = target; actionTarget = null; operation = FileOperation.CREATE_FOLDER },
                 onRename = { operationTarget = target; actionTarget = null; operation = FileOperation.RENAME },
+                canDelete = canDeletePath(target.absolutePath),
                 onDelete = { actionTarget = null; deleteTarget = target },
             )
         }
@@ -130,9 +153,12 @@ fun ProjectFilesScreen(
                         val destination = File(parent, cleanName).canonicalFile
                         require(destination.toPath().startsWith(project.toPath()))
                         when (op) {
-                            FileOperation.CREATE_FILE -> destination.createNewFile()
-                            FileOperation.CREATE_FOLDER -> destination.mkdir()
-                            FileOperation.RENAME -> target.renameTo(destination)
+                            FileOperation.CREATE_FILE -> require(destination.createNewFile())
+                            FileOperation.CREATE_FOLDER -> require(destination.mkdir())
+                            FileOperation.RENAME -> {
+                                require(target.renameTo(destination))
+                                onFileRenamed(target.absolutePath, destination.absolutePath)
+                            }
                             FileOperation.DELETE -> Unit
                         }
                     }.onFailure { /* The next refresh reflects the current filesystem state. */ }
@@ -150,7 +176,13 @@ fun ProjectFilesScreen(
             title = { Text(stringResource(R.string.file_delete)) },
             text = { Text(stringResource(R.string.file_delete_message, target.name)) },
             confirmButton = {
-                TextButton(onClick = { target.deleteRecursively(); deleteTarget = null; refreshKey++ }) {
+                TextButton(onClick = {
+                    if (canDeletePath(target.absolutePath) && target.deleteRecursively()) {
+                        onFileDeleted(target.absolutePath)
+                        refreshKey++
+                    }
+                    deleteTarget = null
+                }) {
                     Text(stringResource(R.string.label_delete))
                 }
             },
@@ -167,6 +199,7 @@ private fun FileActions(
     onCreateFile: () -> Unit,
     onCreateFolder: () -> Unit,
     onRename: () -> Unit,
+    canDelete: Boolean,
     onDelete: () -> Unit,
 ) {
     val targetIsDirectory = target.isDirectory
@@ -179,7 +212,7 @@ private fun FileActions(
         }
         if (!isRoot) {
             ActionButton(R.string.file_rename, Icons.Filled.Edit, onRename)
-            ActionButton(R.string.file_delete, Icons.Filled.Delete, onDelete)
+            if (canDelete) ActionButton(R.string.file_delete, Icons.Filled.Delete, onDelete)
         }
     }
 }

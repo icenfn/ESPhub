@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Save
@@ -72,6 +73,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     val documents = remember(projectPath) { mutableStateMapOf<String, String>() }
     val dirty = remember(projectPath) { mutableStateMapOf<String, Boolean>() }
     val loading = remember(projectPath) { mutableStateMapOf<String, Boolean>() }
+    val saving = remember(projectPath) { mutableStateMapOf<String, Boolean>() }
     var activePath by remember(projectPath) { mutableStateOf<String?>(null) }
     var pendingClose by remember { mutableStateOf<String?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
@@ -80,6 +82,10 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     fun openFile(path: String) {
         val file = File(path).canonicalFile
         if (file.path != project.path && !file.path.startsWith(project.path + File.separator)) return
+        if (!file.isFile) {
+            saveError = context.getString(R.string.project_file_open_failed)
+            return
+        }
         val canonicalPath = file.path
         if (canonicalPath !in tabs) tabs.add(canonicalPath)
         activePath = canonicalPath
@@ -102,22 +108,58 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
         documents.remove(path)
         dirty.remove(path)
         loading.remove(path)
+        saving.remove(path)
         if (activePath == path) activePath = tabs.getOrNull((index - 1).coerceAtLeast(0)) ?: tabs.lastOrNull()
     }
 
     suspend fun saveFile(path: String): Boolean {
         val text = documents[path] ?: return false
-        return runCatching {
-            withContext(Dispatchers.IO) {
-                val file = File(path).canonicalFile
-                require(file.path.startsWith(project.path + File.separator))
-                require(file.isFile) { context.getString(R.string.project_file_missing) }
-                file.writeText(text)
+        if (saving[path] == true) return false
+        saving[path] = true
+        return try {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val file = File(path).canonicalFile
+                    require(file.path.startsWith(project.path + File.separator))
+                    require(file.isFile) { context.getString(R.string.project_file_missing) }
+                    file.writeText(text)
+                }
             }
+                .onSuccess { if (path in tabs) dirty[path] = documents[path] != text }
+                .onFailure { saveError = it.message ?: context.getString(R.string.project_save_failed) }
+                .isSuccess && documents[path] == text
+        } finally {
+            saving.remove(path)
         }
-            .onSuccess { if (path in tabs) dirty[path] = documents[path] != text }
-            .onFailure { saveError = it.message ?: context.getString(R.string.project_save_failed) }
-            .isSuccess
+    }
+
+    fun fileDeleted(path: String) {
+        val removed = tabs.filter { it == path || it.startsWith(path + File.separator) }
+        removed.forEach { tab ->
+            tabs.remove(tab)
+            documents.remove(tab)
+            dirty.remove(tab)
+            loading.remove(tab)
+            saving.remove(tab)
+        }
+        if (activePath in removed) activePath = tabs.lastOrNull()
+    }
+
+    fun fileRenamed(oldPath: String, newPath: String) {
+        fun remap(path: String): String? {
+            if (path != oldPath && !path.startsWith(oldPath + File.separator)) return null
+            return newPath + path.removePrefix(oldPath)
+        }
+        val renamedTabs = tabs.mapNotNull { old -> remap(old)?.let { old to it } }
+        renamedTabs.forEach { (old, new) ->
+            val index = tabs.indexOf(old)
+            if (index >= 0) tabs[index] = new
+            documents.remove(old)?.let { documents[new] = it }
+            dirty.remove(old)?.let { dirty[new] = it }
+            loading.remove(old)?.let { loading[new] = it }
+            saving.remove(old)?.let { saving[new] = it }
+            if (activePath == old) activePath = new
+        }
     }
 
     fun requestExit() {
@@ -133,7 +175,18 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
         drawerState = drawerState,
         drawerContent = {
             ModalDrawerSheet {
-                ProjectFilesScreen(projectPath = project.path, onOpenFile = ::openFile)
+                ProjectFilesScreen(
+                    projectPath = project.path,
+                    selectedFilePath = activePath,
+                    onOpenFile = ::openFile,
+                    canDeletePath = { path ->
+                        dirty.none { (openPath, isDirty) ->
+                            isDirty && (openPath == path || openPath.startsWith(path + File.separator))
+                        }
+                    },
+                    onFileDeleted = ::fileDeleted,
+                    onFileRenamed = ::fileRenamed,
+                )
             }
         },
     ) {
@@ -158,9 +211,12 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
                         }
                     },
                     actions = {
+                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                            Icon(Icons.Filled.FolderOpen, contentDescription = stringResource(R.string.project_sidebar))
+                        }
                         IconButton(
                             onClick = { activePath?.let { path -> scope.launch { saveFile(path) } } },
-                            enabled = activePath?.let { dirty[it] == true } == true,
+                            enabled = activePath?.let { dirty[it] == true && saving[it] != true } == true,
                         ) {
                             Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.file_save))
                         }
@@ -170,16 +226,15 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
         ) { scaffoldPadding ->
         Column(Modifier.fillMaxSize().padding(scaffoldPadding)) {
             Row(
-                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 8.dp),
+                Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                    Icon(Icons.Filled.Menu, contentDescription = stringResource(R.string.project_sidebar))
-                }
+                Icon(Icons.Filled.Menu, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(
-                    activePath?.let { project.toPath().relativize(File(it).toPath()).toString() } ?: project.name,
-                    Modifier.weight(1f).padding(start = 4.dp),
-                    style = MaterialTheme.typography.labelLarge,
+                    activePath?.let { project.toPath().relativize(File(it).toPath()).toString() } ?: stringResource(R.string.project_editor_open_file),
+                    Modifier.padding(start = 8.dp),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -250,7 +305,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        if (saveFile(path)) closeTab(path)
+                        if (saveFile(path) && dirty[path] != true) closeTab(path)
                         pendingClose = null
                     }
                 }) {
@@ -275,7 +330,9 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
                     scope.launch {
                         val pathsToSave = tabs.filter { dirty[it] == true }
                         var saved = true
-                        for (path in pathsToSave) if (!saveFile(path)) { saved = false; break }
+                        for (path in pathsToSave) {
+                            if (!saveFile(path) || dirty[path] == true) { saved = false; break }
+                        }
                         if (saved) { confirmExit = false; onBack() }
                     }
                 }) { Text(stringResource(R.string.project_save_and_exit)) }
