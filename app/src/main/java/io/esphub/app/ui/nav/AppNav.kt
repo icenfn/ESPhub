@@ -178,11 +178,11 @@ private fun HomeScreen(
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.label_options))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
+            NavigationBar(containerColor = androidx.compose.ui.graphics.Color.Transparent) {
                 MainDestinations.forEachIndexed { index, dest ->
                     val selected = pagerState.currentPage == index
                     NavigationBarItem(
@@ -227,7 +227,7 @@ fun SubScreen(
                     }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
             )
         },
     ) { padding ->

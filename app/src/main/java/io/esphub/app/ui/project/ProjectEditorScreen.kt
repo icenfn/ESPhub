@@ -134,6 +134,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     }
 
     Scaffold(
+        containerColor = androidx.compose.ui.graphics.Color.Transparent,
         topBar = {
             TopAppBar(
                 title = {
