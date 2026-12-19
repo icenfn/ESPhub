@@ -39,6 +39,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -336,6 +337,7 @@ private fun ImagePreview(filePath: String, modifier: Modifier = Modifier) {
     var scale by remember(filePath) { mutableStateOf(1f) }
     var offset by remember(filePath) { mutableStateOf(Offset.Zero) }
     var viewport by remember { mutableStateOf(IntSize.Zero) }
+    var imageLoading by remember(filePath) { mutableStateOf(true) }
     val bitmap by produceState<Bitmap?>(initialValue = null, filePath) {
         value = withContext(Dispatchers.IO) {
             val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
@@ -345,10 +347,12 @@ private fun ImagePreview(filePath: String, modifier: Modifier = Modifier) {
             }
             BitmapFactory.decodeFile(filePath, options)
         }
+        imageLoading = false
     }
     if (bitmap == null) {
         Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(stringResource(R.string.project_file_open_failed), color = MaterialTheme.colorScheme.error)
+            if (imageLoading) CircularProgressIndicator()
+            else Text(stringResource(R.string.project_file_open_failed), color = MaterialTheme.colorScheme.error)
         }
     } else {
         val image = bitmap!!
