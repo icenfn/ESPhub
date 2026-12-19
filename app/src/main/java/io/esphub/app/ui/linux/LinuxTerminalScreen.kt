@@ -38,6 +38,7 @@ import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardTab
 import androidx.compose.runtime.Composable
@@ -229,7 +230,7 @@ fun LinuxTerminalScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                KeyChip("退出", icon = androidx.compose.material.icons.filled.Close) { confirmExit = true }
+                KeyChip("退出", icon = Icons.Filled.Close) { confirmExit = true }
                 KeyChip("Esc", icon = Icons.Filled.Keyboard, label = "Esc") { terminalView.value?.sendEscape() }
                 KeyChip("Tab", icon = Icons.Filled.KeyboardTab) { terminalView.value?.sendTab() }
                 KeyChip("Ctrl", label = "Ctrl", selected = controlModifier, onLongClick = {
