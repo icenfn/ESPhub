@@ -3,7 +3,7 @@
   <p>开源 ESP32 工具箱 · Open-source ESP32 toolkit</p>
 </div>
 
-ESPhub 是一个纯 Kotlin + Jetpack Compose Android 应用。它不需要后端，不申请网络权限，也不包含第三方遥测。
+ESPhub 是一个纯 Kotlin + Jetpack Compose Android 应用。它不需要后端；网络权限仅用于 Git 项目导入，不包含第三方遥测。
 
 ## 功能
 
