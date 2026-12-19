@@ -1,9 +1,12 @@
 package io.esphub.app.ui.project
 
 import android.content.Context
+import android.content.ClipData
+import android.content.ClipboardManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,10 +18,17 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Dialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
@@ -46,6 +56,8 @@ import io.esphub.app.core.linux.LinuxPaths
 import io.esphub.app.core.project.ProjectInfo
 import io.esphub.app.core.project.ProjectRepository
 import kotlinx.coroutines.launch
+import java.text.DateFormat
+import java.util.Date
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -57,7 +69,7 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
     var selected by remember { mutableStateOf<ProjectInfo?>(null) }
     var exportProject by remember { mutableStateOf<ProjectInfo?>(null) }
     var deleteProject by remember { mutableStateOf<ProjectInfo?>(null) }
-    var properties by remember { mutableStateOf<String?>(null) }
+    var properties by remember { mutableStateOf<ProjectInfo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
     val refresh = { scope.launch { projects = repository.list() } }
@@ -130,7 +142,7 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
                 onManage = { selected = null; onManage(project) },
                 onExport = { selected = null; exportProject = project; exportLauncher.launch("${project.name}.zip") },
                 onDelete = { selected = null; deleteProject = project },
-                onProperties = { selected = null; properties = projectProperties(project, context) },
+                onProperties = { selected = null; properties = project },
             )
         }
     }
@@ -163,20 +175,14 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
         )
     }
 
-    properties?.let { message ->
-        AlertDialog(
-            onDismissRequest = { properties = null },
-            title = { Text(stringResource(R.string.project_properties)) },
-            text = { Text(message) },
-            confirmButton = { TextButton(onClick = { properties = null }) { Text(stringResource(R.string.label_confirm)) } },
-        )
-    }
+    properties?.let { project -> ProjectPropertiesDialog(project) { properties = null } }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ProjectRow(project: ProjectInfo, onClick: () -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().combinedClickable(onClick = onClick, onLongClick = onClick),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f),
     ) {
@@ -211,15 +217,98 @@ private fun ProjectActions(
     }
 }
 
-private fun projectProperties(project: ProjectInfo, context: Context): String =
-    context.getString(
-        R.string.project_properties_message,
-        project.name,
-        project.type,
-        project.fileCount,
-        humanSize(project.sizeBytes),
-        project.directory.absolutePath,
-    )
+@Composable
+private fun ProjectPropertiesDialog(project: ProjectInfo, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val path = project.directory.absolutePath
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.extraLarge,
+            color = MaterialTheme.colorScheme.surface,
+            tonalElevation = 8.dp,
+        ) {
+            Column(
+                Modifier.padding(22.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Surface(
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                    ) {
+                        Icon(
+                            Icons.Filled.Info,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                            modifier = Modifier.padding(12.dp),
+                        )
+                    }
+                    Column(Modifier.weight(1f).padding(start = 14.dp)) {
+                        Text(stringResource(R.string.project_properties), style = MaterialTheme.typography.titleLarge)
+                        Text(project.name, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PropertyCard(Icons.Filled.Code, stringResource(R.string.project_type), project.type, Modifier.weight(1f))
+                    PropertyCard(Icons.Filled.Description, stringResource(R.string.project_file_count), stringResource(R.string.project_file_count_value, project.fileCount), Modifier.weight(1f))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PropertyCard(Icons.Filled.Storage, stringResource(R.string.project_size), humanSize(project.sizeBytes), Modifier.weight(1f))
+                    PropertyCard(
+                        Icons.Filled.AccessTime,
+                        stringResource(R.string.project_modified),
+                        DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(project.lastModified)),
+                        Modifier.weight(1f),
+                    )
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.medium,
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                ) {
+                    Row(Modifier.padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(stringResource(R.string.project_path), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(path, style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                        }
+                        TextButton(onClick = {
+                            val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clipboard.setPrimaryClip(ClipData.newPlainText("project path", path))
+                        }) {
+                            Icon(Icons.Filled.ContentCopy, contentDescription = stringResource(R.string.project_copy_path))
+                        }
+                    }
+                }
+                TextButton(onClick = onDismiss, modifier = Modifier.align(Alignment.End)) {
+                    Text(stringResource(R.string.label_confirm))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PropertyCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    value: String,
+    modifier: Modifier = Modifier,
+) {
+    Surface(
+        modifier = modifier,
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    ) {
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+            }
+            Text(value, style = MaterialTheme.typography.titleSmall, maxLines = 2)
+        }
+    }
+}
 
 private fun humanSize(size: Long): String = when {
     size < 1024 -> "$size B"

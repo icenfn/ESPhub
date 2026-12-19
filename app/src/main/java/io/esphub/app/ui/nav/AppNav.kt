@@ -29,6 +29,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -40,13 +41,13 @@ import androidx.navigation3.ui.NavDisplay
 import io.esphub.app.R
 import io.esphub.app.data.prefs.AppSettings
 import io.esphub.app.data.prefs.SettingsRepository
+import io.esphub.app.core.linux.LinuxRuntime
 import io.esphub.app.ui.diagnostics.DiagnosticsScreen
 import io.esphub.app.ui.flash.FlashScreen
 import io.esphub.app.ui.flash.FlashViewModel
 import io.esphub.app.ui.monitor.MonitorScreen
 import io.esphub.app.ui.monitor.MonitorViewModel
 import io.esphub.app.ui.project.ProjectEditorScreen
-import io.esphub.app.ui.project.ProjectFilesScreen
 import io.esphub.app.ui.project.ProjectsScreen
 import io.esphub.app.ui.linux.LinuxCommandTestScreen
 import io.esphub.app.ui.linux.LinuxTerminalScreen
@@ -60,8 +61,8 @@ private data class MainDestination(val labelRes: Int, val icon: ImageVector)
 
 private val MainDestinations = listOf(
     MainDestination(R.string.label_flash, Icons.Filled.Download),
-    MainDestination(R.string.label_monitor, Icons.Filled.Terminal),
     MainDestination(R.string.label_projects, Icons.Filled.FolderOpen),
+    MainDestination(R.string.label_monitor, Icons.Filled.Terminal),
 )
 
 @Serializable
@@ -74,11 +75,11 @@ private sealed interface AppRoute : NavKey {
     @Serializable data object LinuxCommandTest : AppRoute
     @Serializable data object WorkspaceFiles : AppRoute
     @Serializable data class ProjectFiles(val path: String) : AppRoute
-    @Serializable data class ProjectEditor(val path: String) : AppRoute
 }
 
 @Composable
 fun AppNav(settingsRepository: SettingsRepository) {
+    val context = LocalContext.current
     val backStack = rememberNavBackStack(AppRoute.Home)
     val scope = rememberCoroutineScope()
     val settings by settingsRepository.settings.collectAsStateWithLifecycle(initialValue = AppSettings())
@@ -115,6 +116,7 @@ fun AppNav(settingsRepository: SettingsRepository) {
                         onOpenLinuxTerminal = { backStack.add(AppRoute.LinuxTerminal) },
                         onOpenLinuxCommandTest = { backStack.add(AppRoute.LinuxCommandTest) },
                         onOpenWorkspaceFiles = { backStack.add(AppRoute.WorkspaceFiles) },
+                        onDeleteLinuxEnvironment = { LinuxRuntime(context).removeEnvironment() },
                     )
                 }
             }
@@ -141,18 +143,13 @@ fun AppNav(settingsRepository: SettingsRepository) {
                 }
             }
             entry<AppRoute.ProjectFiles> { route ->
-                SubScreen(titleRes = R.string.label_manage_files, onBack = back) { modifier ->
-                    ProjectFilesScreen(route.path) { path -> backStack.add(AppRoute.ProjectEditor(path)) }
-                }
-            }
-            entry<AppRoute.ProjectEditor> { route ->
                 ProjectEditorScreen(route.path, onBack = back)
             }
         },
     )
 }
 
-/** 主页脚手架：标题栏 + 底部导航 + 两个可左右滑动的功能页。 */
+/** 主页脚手架：标题栏 + 底部导航 + 三个可左右滑动的功能页。 */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun HomeScreen(
@@ -202,8 +199,8 @@ private fun HomeScreen(
         HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize().padding(padding)) { page ->
             when (page) {
                 0 -> FlashScreen(flashViewModel, monitorViewModel)
-                1 -> MonitorScreen(monitorViewModel, flashViewModel)
-                else -> ProjectsScreen(onManage = { onOpenProject(it.directory.absolutePath) })
+                1 -> ProjectsScreen(onManage = { onOpenProject(it.directory.absolutePath) })
+                else -> MonitorScreen(monitorViewModel, flashViewModel)
             }
         }
     }

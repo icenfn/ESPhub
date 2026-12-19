@@ -1,9 +1,16 @@
 package io.esphub.app.ui.linux
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -44,11 +51,19 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import io.esphub.app.core.linux.LinuxRuntime
 import id.or.oo.pr.engine.PdnEvent
 import id.or.oo.pr.engine.PdnResult
@@ -56,6 +71,9 @@ import id.or.oo.pr.engine.PdnTerminal
 import id.or.oo.pr.engine.PdnTerminalListener
 import id.or.oo.pr.engine.PdnTerminalSession
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -65,6 +83,7 @@ fun LinuxTerminalScreen(
     onExit: () -> Unit,
 ) {
     val context = LocalContext.current
+    val interactionView = LocalView.current
     val linux = remember(context) { LinuxRuntime(context) }
     val scope = rememberCoroutineScope()
     val terminalView = remember { mutableStateOf<PdnTerminalView?>(null) }
@@ -81,6 +100,21 @@ fun LinuxTerminalScreen(
     var controlModifier by remember { mutableStateOf(false) }
     var altModifier by remember { mutableStateOf(false) }
     val isArm64 = remember { Build.SUPPORTED_ABIS.any { it == "arm64-v8a" || it == "aarch64" } }
+
+    val activityWindow = remember(context) { context.findActivity()?.window }
+    DisposableEffect(activityWindow) {
+        val window = activityWindow
+        if (window == null) return@DisposableEffect onDispose {}
+        val oldStatusBarColor = window.statusBarColor
+        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+        val oldLightStatusBars = insetsController.isAppearanceLightStatusBars
+        window.statusBarColor = AndroidColor.rgb(15, 19, 25)
+        insetsController.isAppearanceLightStatusBars = false
+        onDispose {
+            window.statusBarColor = oldStatusBarColor
+            insetsController.isAppearanceLightStatusBars = oldLightStatusBars
+        }
+    }
 
     BackHandler(enabled = true) { confirmExit = true }
 
@@ -153,6 +187,7 @@ fun LinuxTerminalScreen(
 
     Column(
         modifier.fillMaxSize()
+            .background(Color(0xFF0F1319))
             .imePadding()
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical)),
     ) {
@@ -194,14 +229,22 @@ fun LinuxTerminalScreen(
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                KeyChip("退出", icon = Icons.AutoMirrored.Filled.ArrowBack) { confirmExit = true }
+                KeyChip("退出", icon = androidx.compose.material.icons.filled.Close) { confirmExit = true }
                 KeyChip("Esc", icon = Icons.Filled.Keyboard, label = "Esc") { terminalView.value?.sendEscape() }
                 KeyChip("Tab", icon = Icons.Filled.KeyboardTab) { terminalView.value?.sendTab() }
-                KeyChip("Ctrl", label = "Ctrl", selected = controlModifier) {
+                KeyChip("Ctrl", label = "Ctrl", selected = controlModifier, onLongClick = {
+                    interactionView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    controlModifier = terminalView.value?.toggleControl() ?: !controlModifier
+                    terminalView.value?.ensureSoftInputVisible()
+                }) {
                     controlModifier = terminalView.value?.toggleControl() ?: !controlModifier
                     terminalView.value?.ensureSoftInputVisible()
                 }
-                KeyChip("Alt", label = "Alt", selected = altModifier) {
+                KeyChip("Alt", label = "Alt", selected = altModifier, onLongClick = {
+                    interactionView.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+                    altModifier = terminalView.value?.toggleAlt() ?: !altModifier
+                    terminalView.value?.ensureSoftInputVisible()
+                }) {
                     altModifier = terminalView.value?.toggleAlt() ?: !altModifier
                     terminalView.value?.ensureSoftInputVisible()
                 }
@@ -213,10 +256,10 @@ fun LinuxTerminalScreen(
             ) {
                 KeyChip("退格", label = "⌫") { terminalView.value?.sendBackspace() }
                 KeyChip("Home", label = "Home") { terminalView.value?.sendHome() }
-                KeyChip("左", icon = Icons.AutoMirrored.Filled.ArrowBack) { terminalView.value?.sendArrow("left") }
-                KeyChip("下", icon = Icons.Filled.ArrowDownward) { terminalView.value?.sendArrow("down") }
-                KeyChip("上", icon = Icons.Filled.ArrowUpward) { terminalView.value?.sendArrow("up") }
-                KeyChip("右", icon = Icons.Filled.ArrowForward) { terminalView.value?.sendArrow("right") }
+                KeyChip("左", icon = Icons.AutoMirrored.Filled.ArrowBack, onRepeat = { terminalView.value?.sendArrow("left") }) { terminalView.value?.sendArrow("left") }
+                KeyChip("下", icon = Icons.Filled.ArrowDownward, onRepeat = { terminalView.value?.sendArrow("down") }) { terminalView.value?.sendArrow("down") }
+                KeyChip("上", icon = Icons.Filled.ArrowUpward, onRepeat = { terminalView.value?.sendArrow("up") }) { terminalView.value?.sendArrow("up") }
+                KeyChip("右", icon = Icons.Filled.ArrowForward, onRepeat = { terminalView.value?.sendArrow("right") }) { terminalView.value?.sendArrow("right") }
                 KeyChip("End", label = "End") { terminalView.value?.sendEnd() }
                 KeyChip("粘贴", icon = Icons.Filled.ContentPaste) { terminalView.value?.pasteFromClipboard() }
             }
@@ -330,20 +373,70 @@ private fun SourceChoice(label: String, value: String, selected: String, onSelec
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun KeyChip(
     description: String,
     icon: androidx.compose.ui.graphics.vector.ImageVector? = null,
     label: String? = null,
     selected: Boolean = false,
+    onRepeat: (() -> Unit)? = null,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit,
 ) {
+    val interactionSource = remember { MutableInteractionSource() }
+    val currentOnClick by rememberUpdatedState(onClick)
+    val currentOnRepeat by rememberUpdatedState(onRepeat)
+    val pressed by interactionSource.collectIsPressedAsState()
+    val color by animateColorAsState(
+        when {
+            selected -> MaterialTheme.colorScheme.primary
+            pressed -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+            else -> Color.Transparent
+        },
+        label = "terminal-key-background",
+    )
+    val contentColor = if (selected) MaterialTheme.colorScheme.onPrimary else Color(0xFFE4EAF2)
+    val interactionModifier = if (onRepeat != null) {
+        Modifier.pointerInput(Unit) {
+            detectTapGestures(
+                onPress = {
+                    val press = PressInteraction.Press(Offset.Zero)
+                    interactionSource.emit(press)
+                    var repeated = false
+                    val released = coroutineScope {
+                        val repeatJob = launch {
+                            delay(450)
+                            repeated = true
+                            currentOnRepeat?.invoke()
+                            while (isActive) {
+                                delay(90)
+                                currentOnRepeat?.invoke()
+                            }
+                        }
+                        val wasReleased = tryAwaitRelease()
+                        repeatJob.cancel()
+                        wasReleased
+                    }
+                    interactionSource.emit(if (released) PressInteraction.Release(press) else PressInteraction.Cancel(press))
+                    if (released && !repeated) currentOnClick()
+                },
+            )
+        }
+    } else {
+        Modifier.combinedClickable(
+            interactionSource = interactionSource,
+            indication = null,
+            onClick = onClick,
+            onLongClick = onLongClick,
+        )
+    }
     androidx.compose.material3.Surface(
         modifier = Modifier.padding(horizontal = 1.dp)
             .semantics { contentDescription = description }
-            .clickable(onClick = onClick),
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else androidx.compose.ui.graphics.Color.Transparent,
-        contentColor = androidx.compose.ui.graphics.Color(0xFFE4EAF2),
+            .then(interactionModifier),
+        color = color,
+        contentColor = contentColor,
         shape = RoundedCornerShape(6.dp),
     ) {
         Row(
@@ -356,16 +449,22 @@ private fun KeyChip(
                     icon,
                     contentDescription = null,
                     modifier = Modifier.size(17.dp),
-                    tint = androidx.compose.ui.graphics.Color(0xFFE4EAF2),
+                    tint = contentColor,
                 )
             }
             if (label != null) {
                 Text(
                     label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = androidx.compose.ui.graphics.Color(0xFFE4EAF2),
+                    color = contentColor,
                 )
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }

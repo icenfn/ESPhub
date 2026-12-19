@@ -45,18 +45,18 @@ jobs:
           path: |
             ~/android-sdk
             ~/.android/avd
-          key: android-sdk-${{ runner.os }}-36-buildtools36
+          key: android-sdk-${{ runner.os }}-37.1-buildtools37
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: |
-            platform-tools platforms;android-36 build-tools;36.0.0
+            platform-tools platforms;android-37.1 build-tools;37.0.0
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.14.3"
+          gradle-version: "9.5.0"
           cache-disabled: false
 
       - name: Build release APK
@@ -65,7 +65,7 @@ jobs:
       - name: Verify the signing certificate is the committed one
         run: |
           for apk in app/build/outputs/apk/release/app-release.apk; do
-            info=$("$ANDROID_HOME"/build-tools/36.0.0/apksigner verify --print-certs "$apk")
+            info=$("$ANDROID_HOME"/build-tools/37.0.0/apksigner verify --print-certs "$apk")
             echo "$info"
             echo "$info" | grep -q "CN=ESPhub" || { echo "unexpected signer for $apk"; exit 1; }
           done

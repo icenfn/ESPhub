@@ -26,6 +26,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -41,6 +42,7 @@ import io.esphub.app.ui.components.SectionCard
 import io.esphub.app.ui.components.SwitchRow
 import io.esphub.app.ui.theme.Accent
 import io.esphub.app.ui.theme.currentAccentSeed
+import kotlinx.coroutines.launch
 
 private const val PAGE_ABOUT = 1
 
@@ -56,11 +58,16 @@ fun SettingsScreen(
     onOpenLinuxTerminal: () -> Unit = {},
     onOpenLinuxCommandTest: () -> Unit = {},
     onOpenWorkspaceFiles: () -> Unit = {},
+    onDeleteLinuxEnvironment: suspend () -> Unit = {},
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var themeDialog by remember { mutableStateOf(false) }
     var accentDialog by remember { mutableStateOf(false) }
     var aboutPage by remember { mutableStateOf(-1) }
+    var removeEnvironmentDialog by remember { mutableStateOf(false) }
+    var removingEnvironment by remember { mutableStateOf(false) }
+    var environmentError by remember { mutableStateOf<String?>(null) }
 
     val versionName = remember {
             runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0" }.getOrDefault("0.1.0")
@@ -119,6 +126,10 @@ fun SettingsScreen(
                 label = stringResource(R.string.workspace_title),
                 subtitle = stringResource(R.string.workspace_location),
             ) { onOpenWorkspaceFiles() }
+            ActionRow(
+                label = stringResource(R.string.label_delete_linux_environment),
+                subtitle = stringResource(R.string.msg_delete_linux_environment_subtitle),
+            ) { removeEnvironmentDialog = true }
         }
 
         GroupHeader(stringResource(R.string.label_about))
@@ -200,6 +211,48 @@ fun SettingsScreen(
             dismissButton = {
                 TextButton(onClick = { accentDialog = false }) { Text(stringResource(R.string.label_cancel)) }
             },
+        )
+    }
+
+    if (removeEnvironmentDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!removingEnvironment) removeEnvironmentDialog = false },
+            title = { Text(stringResource(R.string.label_delete_linux_environment)) },
+            text = { Text(stringResource(R.string.msg_delete_linux_environment_confirm)) },
+            confirmButton = {
+                TextButton(
+                    enabled = !removingEnvironment,
+                    onClick = {
+                        removingEnvironment = true
+                        environmentError = null
+                        scope.launch {
+                            runCatching { onDeleteLinuxEnvironment() }
+                                .onSuccess { removeEnvironmentDialog = false }
+                                .onFailure {
+                                    environmentError = it.message ?: context.getString(R.string.msg_delete_linux_environment_failed)
+                                    removeEnvironmentDialog = false
+                                }
+                            removingEnvironment = false
+                        }
+                    },
+                ) {
+                    Text(stringResource(if (removingEnvironment) R.string.label_executing else R.string.label_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { removeEnvironmentDialog = false }, enabled = !removingEnvironment) {
+                    Text(stringResource(R.string.label_cancel))
+                }
+            },
+        )
+    }
+
+    environmentError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { environmentError = null },
+            title = { Text(stringResource(R.string.label_action_failure)) },
+            text = { Text(message) },
+            confirmButton = { TextButton(onClick = { environmentError = null }) { Text(stringResource(R.string.label_confirm)) } },
         )
     }
 
