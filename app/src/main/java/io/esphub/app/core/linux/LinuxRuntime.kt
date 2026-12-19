@@ -36,6 +36,26 @@ internal class LinuxRuntime(context: Context) {
         check(isUbuntuInstalled()) { "Ubuntu installation finished without a valid rootfs" }
     }
 
+    suspend fun cloneGit(repositoryUrl: String, directoryName: String, onOutput: (String) -> Unit = {}) {
+        check(isUbuntuInstalled()) { "请先安装 Linux 环境" }
+        require(repositoryUrl.isNotBlank() && !repositoryUrl.any { it == '\n' || it == '\r' }) { "Git 地址无效" }
+        require(directoryName.isNotBlank() && File(directoryName).name == directoryName) { "项目名称无效" }
+        paths.workspace.mkdirs()
+        val target = File(paths.workspace, directoryName).canonicalFile
+        require(target.parentFile?.canonicalFile == paths.workspace.canonicalFile) { "项目路径无效" }
+        check(!target.exists()) { "项目已存在：$directoryName" }
+
+        val gitPath = runCatching {
+            runPdnOperation(runtime.exec("ubuntu", listOf("/bin/sh", "-lc", "command -v git")))
+        }.getOrElse { throw IllegalStateException("Linux 中未安装 git，请先安装 git", it) }
+        check(gitPath.isNotBlank()) { "Linux 中未安装 git，请先安装 git" }
+        runPdnOperation(
+            runtime.exec("ubuntu", listOf("git", "clone", "--depth", "1", repositoryUrl, "/workspace/$directoryName")),
+            onOutput,
+        )
+        check(target.isDirectory) { "Git 克隆完成，但没有找到项目目录" }
+    }
+
     suspend fun removeEnvironment() = withContext(Dispatchers.IO) {
         activeOperation.getAndSet(null)?.let { process ->
             process.destroyForcibly()
@@ -48,8 +68,8 @@ internal class LinuxRuntime(context: Context) {
         }
     }
 
-    private suspend fun runPdnOperation(builder: ProcessBuilder, onOutput: (String) -> Unit) {
-        withContext(Dispatchers.IO) {
+    private suspend fun runPdnOperation(builder: ProcessBuilder, onOutput: (String) -> Unit = {}): String {
+        return withContext(Dispatchers.IO) {
             val process = builder.redirectErrorStream(true)
                 .start()
             check(activeOperation.compareAndSet(null, process)) {
@@ -57,11 +77,16 @@ internal class LinuxRuntime(context: Context) {
                 "A Linux environment operation is already running"
             }
             try {
+                val output = StringBuilder()
                 process.inputStream.bufferedReader().useLines { lines ->
-                    lines.forEach { line -> onOutput(line) }
+                    lines.forEach { line ->
+                        output.appendLine(line)
+                        onOutput(line)
+                    }
                 }
                 val exitCode = process.waitFor()
                 check(exitCode == 0) { "Linux environment operation failed (exit code $exitCode)" }
+                output.toString()
             } finally {
                 activeOperation.compareAndSet(process, null)
                 if (process.isAlive) process.destroyForcibly()

@@ -1,23 +1,25 @@
 package io.esphub.app.ui.project
 
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Typeface
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FolderOpen
-import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Redo
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material.icons.filled.Search
@@ -27,15 +29,13 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalDrawerSheet
-import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.rememberDrawerState
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -43,14 +43,17 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import io.esphub.app.R
@@ -68,12 +71,10 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     val context = LocalContext.current
     val project = remember(projectPath) { File(projectPath).canonicalFile }
     val scope = rememberCoroutineScope()
-    val drawerState = rememberDrawerState(androidx.compose.material3.DrawerValue.Closed)
     val tabs = remember(projectPath) { mutableStateListOf<String>() }
     val documents = remember(projectPath) { mutableStateMapOf<String, String>() }
     val dirty = remember(projectPath) { mutableStateMapOf<String, Boolean>() }
     val loading = remember(projectPath) { mutableStateMapOf<String, Boolean>() }
-    val saving = remember(projectPath) { mutableStateMapOf<String, Boolean>() }
     var activePath by remember(projectPath) { mutableStateOf<String?>(null) }
     var pendingClose by remember { mutableStateOf<String?>(null) }
     var confirmExit by remember { mutableStateOf(false) }
@@ -82,14 +83,12 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     fun openFile(path: String) {
         val file = File(path).canonicalFile
         if (file.path != project.path && !file.path.startsWith(project.path + File.separator)) return
-        if (!file.isFile) {
-            saveError = context.getString(R.string.project_file_open_failed)
-            return
-        }
         val canonicalPath = file.path
         if (canonicalPath !in tabs) tabs.add(canonicalPath)
         activePath = canonicalPath
-        if (canonicalPath !in documents && loading[canonicalPath] != true) {
+        if (isImageFile(canonicalPath)) {
+            loading.remove(canonicalPath)
+        } else if (canonicalPath !in documents && loading[canonicalPath] != true) {
             loading[canonicalPath] = true
             scope.launch {
                 val result = runCatching { withContext(Dispatchers.IO) { file.readText() } }
@@ -98,7 +97,6 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
                 loading.remove(canonicalPath)
             }
         }
-        scope.launch { drawerState.close() }
     }
 
     fun closeTab(path: String) {
@@ -108,58 +106,22 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
         documents.remove(path)
         dirty.remove(path)
         loading.remove(path)
-        saving.remove(path)
         if (activePath == path) activePath = tabs.getOrNull((index - 1).coerceAtLeast(0)) ?: tabs.lastOrNull()
     }
 
     suspend fun saveFile(path: String): Boolean {
         val text = documents[path] ?: return false
-        if (saving[path] == true) return false
-        saving[path] = true
-        return try {
-            runCatching {
-                withContext(Dispatchers.IO) {
-                    val file = File(path).canonicalFile
-                    require(file.path.startsWith(project.path + File.separator))
-                    require(file.isFile) { context.getString(R.string.project_file_missing) }
-                    file.writeText(text)
-                }
+        return runCatching {
+            withContext(Dispatchers.IO) {
+                val file = File(path).canonicalFile
+                require(file.path.startsWith(project.path + File.separator))
+                require(file.isFile) { context.getString(R.string.project_file_missing) }
+                file.writeText(text)
             }
-                .onSuccess { if (path in tabs) dirty[path] = documents[path] != text }
-                .onFailure { saveError = it.message ?: context.getString(R.string.project_save_failed) }
-                .isSuccess && documents[path] == text
-        } finally {
-            saving.remove(path)
         }
-    }
-
-    fun fileDeleted(path: String) {
-        val removed = tabs.filter { it == path || it.startsWith(path + File.separator) }
-        removed.forEach { tab ->
-            tabs.remove(tab)
-            documents.remove(tab)
-            dirty.remove(tab)
-            loading.remove(tab)
-            saving.remove(tab)
-        }
-        if (activePath in removed) activePath = tabs.lastOrNull()
-    }
-
-    fun fileRenamed(oldPath: String, newPath: String) {
-        fun remap(path: String): String? {
-            if (path != oldPath && !path.startsWith(oldPath + File.separator)) return null
-            return newPath + path.removePrefix(oldPath)
-        }
-        val renamedTabs = tabs.mapNotNull { old -> remap(old)?.let { old to it } }
-        renamedTabs.forEach { (old, new) ->
-            val index = tabs.indexOf(old)
-            if (index >= 0) tabs[index] = new
-            documents.remove(old)?.let { documents[new] = it }
-            dirty.remove(old)?.let { dirty[new] = it }
-            loading.remove(old)?.let { loading[new] = it }
-            saving.remove(old)?.let { saving[new] = it }
-            if (activePath == old) activePath = new
-        }
+            .onSuccess { if (path in tabs) dirty[path] = documents[path] != text }
+            .onFailure { saveError = it.message ?: context.getString(R.string.project_save_failed) }
+            .isSuccess
     }
 
     fun requestExit() {
@@ -168,132 +130,105 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
     }
 
     BackHandler(enabled = true) {
-        if (drawerState.isOpen) scope.launch { drawerState.close() } else requestExit()
+        requestExit()
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        drawerContent = {
-            ModalDrawerSheet {
-                ProjectFilesScreen(
-                    projectPath = project.path,
-                    selectedFilePath = activePath,
-                    onOpenFile = ::openFile,
-                    canDeletePath = { path ->
-                        dirty.none { (openPath, isDirty) ->
-                            isDirty && (openPath == path || openPath.startsWith(path + File.separator))
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            activePath?.let { File(it).name + if (dirty[it] == true) " •" else "" } ?: project.name,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        if (activePath != null) {
+                            Text(project.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
-                    },
-                    onFileDeleted = ::fileDeleted,
-                    onFileRenamed = ::fileRenamed,
-                )
-            }
+                    }
+                },
+                navigationIcon = {
+                    IconButton(onClick = ::requestExit) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.label_back))
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { activePath?.let { path -> scope.launch { saveFile(path) } } },
+                        enabled = activePath?.let { dirty[it] == true } == true,
+                    ) {
+                        Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.file_save))
+                    }
+                },
+            )
         },
-    ) {
-        Scaffold(
-            topBar = {
-                TopAppBar(
-                    title = {
-                        Column {
-                            Text(
-                                activePath?.let { File(it).name + if (dirty[it] == true) " •" else "" } ?: project.name,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                            if (activePath != null) {
-                                Text(project.name, style = MaterialTheme.typography.labelSmall, maxLines = 1)
-                            }
-                        }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = ::requestExit) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.label_back))
-                        }
-                    },
-                    actions = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
-                            Icon(Icons.Filled.FolderOpen, contentDescription = stringResource(R.string.project_sidebar))
-                        }
-                        IconButton(
-                            onClick = { activePath?.let { path -> scope.launch { saveFile(path) } } },
-                            enabled = activePath?.let { dirty[it] == true && saving[it] != true } == true,
-                        ) {
-                            Icon(Icons.Filled.Save, contentDescription = stringResource(R.string.file_save))
-                        }
-                    },
-                )
-            },
-        ) { scaffoldPadding ->
-        Column(Modifier.fillMaxSize().padding(scaffoldPadding)) {
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+    ) { scaffoldPadding ->
+        Row(Modifier.fillMaxSize().padding(scaffoldPadding)) {
+            Surface(
+                Modifier.fillMaxHeight().width(276.dp),
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.28f),
             ) {
-                Icon(Icons.Filled.Menu, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Text(
-                    activePath?.let { project.toPath().relativize(File(it).toPath()).toString() } ?: stringResource(R.string.project_editor_open_file),
-                    Modifier.padding(start = 8.dp),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                ProjectFilesScreen(projectPath = project.path, onOpenFile = ::openFile)
             }
-            HorizontalDivider()
-            if (tabs.isNotEmpty()) {
-                Row(
-                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    tabs.forEach { path ->
-                        val selected = path == activePath
-                        Surface(
-                            color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
-                            shape = MaterialTheme.shapes.small,
-                            onClick = { activePath = path },
-                        ) {
-                            Row(
-                                Modifier.padding(start = 10.dp, end = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
+            VerticalDivider()
+            Column(Modifier.fillMaxHeight().weight(1f)) {
+                if (tabs.isNotEmpty()) {
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 4.dp, vertical = 2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        tabs.forEach { path ->
+                            val selected = path == activePath
+                            Surface(
+                                color = if (selected) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f),
+                                shape = MaterialTheme.shapes.small,
+                                onClick = { activePath = path },
                             ) {
-                                Text(
-                                    File(path).name + if (dirty[path] == true) " •" else "",
-                                    modifier = Modifier.padding(vertical = 8.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    maxLines = 1,
-                                )
-                                IconButton(onClick = {
-                                    if (dirty[path] == true) pendingClose = path else closeTab(path)
-                                }) {
-                                    Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.project_close_tab, File(path).name))
+                                Row(
+                                    Modifier.padding(start = 7.dp, end = 1.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        File(path).name + if (dirty[path] == true) " •" else "",
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        maxLines = 1,
+                                    )
+                                    IconButton(
+                                        onClick = { if (dirty[path] == true) pendingClose = path else closeTab(path) },
+                                        modifier = Modifier.width(26.dp),
+                                    ) {
+                                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.project_close_tab, File(path).name))
+                                    }
                                 }
                             }
                         }
                     }
+                    HorizontalDivider()
                 }
-                HorizontalDivider()
+                val selectedPath = activePath
+                when {
+                    selectedPath == null -> EmptyEditorMessage(Modifier.weight(1f))
+                    loading[selectedPath] == true -> Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
+                        Text(stringResource(R.string.project_file_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    isImageFile(selectedPath) -> ImagePreview(selectedPath, Modifier.weight(1f))
+                    documents[selectedPath] != null -> key(selectedPath) {
+                        ProjectEditorPane(
+                            filePath = selectedPath,
+                            content = documents.getValue(selectedPath),
+                            modifier = Modifier.weight(1f),
+                            onContentChange = { text ->
+                                documents[selectedPath] = text
+                                dirty[selectedPath] = true
+                            },
+                        )
+                    }
+                    else -> EmptyEditorMessage(Modifier.weight(1f))
+                }
             }
-            val selectedPath = activePath
-            when {
-                selectedPath == null -> EmptyEditorMessage(Modifier.weight(1f))
-                loading[selectedPath] == true -> Box(Modifier.fillMaxSize().weight(1f), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.project_file_loading), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                documents[selectedPath] != null -> key(selectedPath) {
-                    ProjectEditorPane(
-                        filePath = selectedPath,
-                        content = documents.getValue(selectedPath),
-                        modifier = Modifier.weight(1f),
-                        onContentChange = { text ->
-                            documents[selectedPath] = text
-                            dirty[selectedPath] = true
-                        },
-                    )
-                }
-                else -> EmptyEditorMessage(Modifier.weight(1f))
-            }
-        }
         }
     }
 
@@ -305,7 +240,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
             confirmButton = {
                 TextButton(onClick = {
                     scope.launch {
-                        if (saveFile(path) && dirty[path] != true) closeTab(path)
+                        if (saveFile(path)) closeTab(path)
                         pendingClose = null
                     }
                 }) {
@@ -330,9 +265,7 @@ fun ProjectEditorScreen(projectPath: String, onBack: () -> Unit) {
                     scope.launch {
                         val pathsToSave = tabs.filter { dirty[it] == true }
                         var saved = true
-                        for (path in pathsToSave) {
-                            if (!saveFile(path) || dirty[path] == true) { saved = false; break }
-                        }
+                        for (path in pathsToSave) if (!saveFile(path)) { saved = false; break }
                         if (saved) { confirmExit = false; onBack() }
                     }
                 }) { Text(stringResource(R.string.project_save_and_exit)) }
@@ -363,6 +296,25 @@ private fun EmptyEditorMessage(modifier: Modifier = Modifier) {
             Text(stringResource(R.string.project_editor_empty), style = MaterialTheme.typography.titleMedium)
             Text(stringResource(R.string.project_editor_open_file), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+    }
+}
+
+@Composable
+private fun ImagePreview(filePath: String, modifier: Modifier = Modifier) {
+    val bitmap by produceState<Bitmap?>(initialValue = null, filePath) {
+        value = withContext(Dispatchers.IO) { BitmapFactory.decodeFile(filePath) }
+    }
+    if (bitmap == null) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            Text(stringResource(R.string.project_file_open_failed), color = MaterialTheme.colorScheme.error)
+        }
+    } else {
+        Image(
+            bitmap = bitmap!!.asImageBitmap(),
+            contentDescription = File(filePath).name,
+            modifier = modifier.fillMaxSize().padding(12.dp),
+            contentScale = ContentScale.Fit,
+        )
     }
 }
 
@@ -442,6 +394,7 @@ private fun ProjectEditorPane(
             factory = { viewContext ->
                 CodeEditor(viewContext).also { codeEditor ->
                     codeEditor.typefaceText = Typeface.MONOSPACE
+                    codeEditor.setTextSize(13f)
                     codeEditor.setText(content)
                     configureSyntax(codeEditor, file)
                     codeEditor.subscribeAlways<io.github.rosemoe.sora.event.ContentChangeEvent> {
@@ -459,6 +412,10 @@ private fun ProjectEditorPane(
         )
     }
 }
+
+private fun isImageFile(path: String): Boolean = File(path).extension.lowercase() in setOf(
+    "png", "jpg", "jpeg", "webp", "gif", "bmp", "heic", "heif",
+)
 
 private fun configureSyntax(editor: CodeEditor, file: File) {
     val scope = when (file.name.lowercase()) {

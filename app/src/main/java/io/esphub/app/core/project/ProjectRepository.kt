@@ -2,6 +2,7 @@ package io.esphub.app.core.project
 
 import android.content.ContentResolver
 import android.net.Uri
+import android.provider.DocumentsContract
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,7 +23,6 @@ import java.util.zip.ZipOutputStream
 data class ProjectInfo(
     val directory: File,
     val name: String = directory.name,
-    val type: String = detectProjectType(directory),
     val sizeBytes: Long = projectDirectorySize(directory),
     val fileCount: Int = projectFileCount(directory),
 ) {
@@ -43,14 +43,39 @@ class ProjectRepository(private val workspace: File) {
         try {
             resolver.openInputStream(uri)?.use { extractZip(it, staging) }
                 ?: throw FileNotFoundException("无法读取 ZIP 文件")
-            val projectRoot = findProjectRoot(staging)
             val archiveName = uri.lastPathSegment?.substringBeforeLast('.') ?: "project"
-            val suggestedName = sanitizeName((projectRoot.takeUnless { it == staging }?.name ?: archiveName).ifBlank { "project" })
+            val suggestedName = sanitizeName(archiveName.ifBlank { "project" })
             val target = uniqueTarget(suggestedName)
             runCatching {
-                Files.move(projectRoot.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+                Files.move(staging.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
             }.getOrElse {
-                Files.move(projectRoot.toPath(), target.toPath())
+                Files.move(staging.toPath(), target.toPath())
+            }
+            ProjectInfo(target)
+        } finally {
+            if (staging.exists()) staging.deleteRecursively()
+        }
+    }
+
+    suspend fun importDirectory(resolver: ContentResolver, treeUri: Uri): ProjectInfo = withContext(Dispatchers.IO) {
+        val staging = File(root(), ".import-${UUID.randomUUID()}").apply { mkdirs() }
+        try {
+            val treeId = DocumentsContract.getTreeDocumentId(treeUri)
+            val displayName = resolver.query(
+                DocumentsContract.buildDocumentUriUsingTree(treeUri, treeId),
+                arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0) else null
+            }.orEmpty()
+            copyDocumentTree(resolver, treeUri, treeId, staging)
+            val target = uniqueTarget(sanitizeName(displayName.ifBlank { "project" }))
+            runCatching {
+                Files.move(staging.toPath(), target.toPath(), StandardCopyOption.ATOMIC_MOVE)
+            }.getOrElse {
+                Files.move(staging.toPath(), target.toPath())
             }
             ProjectInfo(target)
         } finally {
@@ -60,6 +85,12 @@ class ProjectRepository(private val workspace: File) {
 
     suspend fun delete(project: ProjectInfo) = withContext(Dispatchers.IO) {
         ensureProject(project.directory).deleteRecursively()
+    }
+
+    fun nextGitDirectoryName(url: String): String {
+        val source = url.trim().trimEnd('/').substringBefore('?').substringAfterLast('/').substringAfterLast(':')
+        val base = source.substringBeforeLast(".git").ifBlank { "project" }
+        return uniqueTarget(sanitizeName(base)).name
     }
 
     suspend fun exportZip(project: ProjectInfo, output: OutputStream) = withContext(Dispatchers.IO) {
@@ -110,32 +141,43 @@ class ProjectRepository(private val workspace: File) {
         }
     }
 
-    private fun findProjectRoot(staging: File): File {
-        val candidates = mutableListOf<File>()
-        Files.walk(staging.toPath(), 5).use { paths ->
-            paths.filter { Files.isDirectory(it) }.forEach { candidates += it.toFile() }
-        }
-        return candidates
-            .map { it to projectScore(it) }
-            .filter { it.second > 0 }
-            .maxWithOrNull(compareBy<Pair<File, Int>> { it.second }.thenByDescending { depth(it.first) })
-            ?.first
-            ?: deepestSingleDirectory(staging)
-    }
-
-    private fun projectScore(dir: File): Int {
-        val names = dir.list()?.toSet().orEmpty()
-        return listOf("CMakeLists.txt", "idf_component.yml", "sdkconfig", "sdkconfig.defaults", "Kconfig", "partitions.csv")
-            .count(names::contains) + (if ("main" in names) 3 else 0) + (if ("components" in names) 2 else 0)
-    }
-
-    private fun deepestSingleDirectory(start: File): File {
-        var current = start
-        while (true) {
-            val children = current.listFiles().orEmpty().filterNot { it.name.startsWith(".") }
-            if (children.size != 1 || !children.single().isDirectory) return current
-            current = children.single()
-        }
+    private fun copyDocumentTree(resolver: ContentResolver, treeUri: Uri, parentId: String, targetDirectory: File) {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentId)
+        resolver.query(
+            childrenUri,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+            ),
+            null,
+            null,
+            null,
+        )?.use { cursor ->
+            val idIndex = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+            val nameIndex = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+            val mimeIndex = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_MIME_TYPE)
+            while (cursor.moveToNext()) {
+                val documentId = cursor.getString(idIndex)
+                val name = cursor.getString(nameIndex).orEmpty()
+                require(name.isNotBlank() && name != "." && name != ".." && File(name).name == name) {
+                    "外部目录包含非法文件名"
+                }
+                val target = File(targetDirectory, name).canonicalFile
+                require(target.toPath().startsWith(targetDirectory.canonicalFile.toPath())) {
+                    "外部目录包含越界路径"
+                }
+                if (cursor.getString(mimeIndex) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    target.mkdirs()
+                    copyDocumentTree(resolver, treeUri, documentId, target)
+                } else {
+                    target.parentFile?.mkdirs()
+                    resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(treeUri, documentId))
+                        ?.use { input -> target.outputStream().use { output -> input.copyTo(output) } }
+                        ?: throw FileNotFoundException("无法读取外部文件：$name")
+                }
+            }
+        } ?: throw FileNotFoundException("无法读取外部目录")
     }
 
     private fun root(): File = workspace.apply { mkdirs() }
@@ -157,18 +199,6 @@ class ProjectRepository(private val workspace: File) {
 
     private fun sanitizeName(name: String): String = name.replace(Regex("[^A-Za-z0-9._-]"), "_").trim('.').ifBlank { "project" }
 
-    companion object {
-        private fun depth(file: File): Int = file.toPath().nameCount
-
-    }
-}
-
-private fun detectProjectType(directory: File): String = when {
-    File(directory, "idf_component.yml").exists() || File(directory, "sdkconfig").exists() -> "ESP-IDF"
-    File(directory, "CMakeLists.txt").exists() -> "CMake"
-    File(directory, "Cargo.toml").exists() -> "Rust"
-    File(directory, "package.json").exists() -> "Node.js"
-    else -> "Linux 项目"
 }
 
 private fun projectDirectorySize(directory: File): Long = directory.walkTopDown().filter { it.isFile }.sumOf { it.length() }

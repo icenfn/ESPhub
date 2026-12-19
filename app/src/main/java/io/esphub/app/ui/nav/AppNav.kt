@@ -178,11 +178,11 @@ private fun HomeScreen(
                         Icon(Icons.Filled.Settings, contentDescription = stringResource(R.string.label_options))
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
         bottomBar = {
-            NavigationBar(containerColor = MaterialTheme.colorScheme.background) {
+            NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                 MainDestinations.forEachIndexed { index, dest ->
                     val selected = pagerState.currentPage == index
                     NavigationBarItem(
@@ -227,7 +227,7 @@ fun SubScreen(
                     }
                 },
                 actions = actions,
-                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface),
             )
         },
     ) { padding ->

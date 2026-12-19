@@ -45,7 +45,13 @@ data class MonitorUiState(
     val showSettings: Boolean = false,
 )
 
-data class LineEntry(val id: Long, val text: String, val isRx: Boolean, val timestampMs: Long)
+data class LineEntry(
+    val id: Long,
+    val text: String,
+    val isRx: Boolean,
+    val timestampMs: Long,
+    val bytes: ByteArray = text.toByteArray(),
+)
 
 class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
@@ -98,7 +104,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         unwatch = UsbHub.watch(getApplication()) { refreshDevices() }
         viewModelScope.launch {
             monitor.lines.collect { line ->
-                val entry = LineEntry(++idCounter, line.text, line.isRx, line.timestampMs)
+                val entry = LineEntry(++idCounter, line.text, line.isRx, line.timestampMs, line.bytes)
                 synchronized(allLines) {
                     allLines.addLast(entry)
                     if (allLines.size > maxLines) {

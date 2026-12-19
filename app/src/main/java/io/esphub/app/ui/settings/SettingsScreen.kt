@@ -10,11 +10,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Brightness6
+import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Code
+import androidx.compose.material.icons.filled.ColorLens
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Description
+import androidx.compose.material.icons.filled.FolderOpen
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -31,6 +43,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -86,8 +99,8 @@ fun SettingsScreen(
     }
 
     Column(
-        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         GroupHeader(stringResource(R.string.label_appearance))
         SectionCard {
@@ -95,11 +108,13 @@ fun SettingsScreen(
                 label = stringResource(R.string.label_theme_mode),
                 subtitle = stringResource(R.string.msg_theme_subtitle),
                 value = themeLabel,
+                icon = Icons.Filled.Brightness6,
             ) { themeDialog = true }
             AccentColorRow(
                 label = stringResource(R.string.label_theme_color_name),
                 subtitle = stringResource(R.string.msg_theme_color_subtitle),
                 color = currentAccentSeed(settings.accentKey),
+                icon = Icons.Filled.ColorLens,
             ) { accentDialog = true }
         }
 
@@ -109,6 +124,7 @@ fun SettingsScreen(
                 label = stringResource(R.string.label_auto_reset),
                 subtitle = stringResource(R.string.msg_auto_reset_subtitle),
                 checked = settings.resetStrategy != "No",
+                icon = Icons.Filled.Refresh,
             ) { onAutoReset(it) }
         }
 
@@ -117,18 +133,22 @@ fun SettingsScreen(
             ActionRow(
                 label = stringResource(R.string.label_linux_terminal),
                 subtitle = stringResource(R.string.msg_linux_terminal_subtitle),
+                icon = Icons.Filled.Terminal,
             ) { onOpenLinuxTerminal() }
             ActionRow(
                 label = stringResource(R.string.label_linux_command_test),
                 subtitle = stringResource(R.string.msg_linux_command_test_subtitle),
+                icon = Icons.Filled.Code,
             ) { onOpenLinuxCommandTest() }
             ActionRow(
                 label = stringResource(R.string.workspace_title),
                 subtitle = stringResource(R.string.workspace_location),
+                icon = Icons.Filled.FolderOpen,
             ) { onOpenWorkspaceFiles() }
             ActionRow(
                 label = stringResource(R.string.label_delete_linux_environment),
                 subtitle = stringResource(R.string.msg_delete_linux_environment_subtitle),
+                icon = Icons.Filled.Delete,
             ) { removeEnvironmentDialog = true }
         }
 
@@ -138,14 +158,17 @@ fun SettingsScreen(
                 label = stringResource(R.string.label_version),
                 subtitle = stringResource(R.string.msg_version_subtitle),
                 value = versionName,
+                icon = Icons.Filled.Info,
             ) { aboutPage = PAGE_ABOUT }
             ActionRow(
                 label = stringResource(R.string.label_licenses),
                 subtitle = stringResource(R.string.msg_licenses_subtitle),
+                icon = Icons.Filled.Description,
             ) { onOpenLicenses() }
             ActionRow(
                 label = stringResource(R.string.label_diagnostics),
                 subtitle = stringResource(R.string.msg_diagnostics_subtitle),
+                icon = Icons.Filled.BugReport,
             ) { onOpenDiagnostics() }
         }
     }
@@ -273,12 +296,15 @@ private fun AccentColorRow(
     label: String,
     subtitle: String,
     color: Color,
+    icon: ImageVector,
     onClick: () -> Unit,
 ) {
     Row(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp),
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f).padding(end = 12.dp)) {
             Text(label, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurface)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

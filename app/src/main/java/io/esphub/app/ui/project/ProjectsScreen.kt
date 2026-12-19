@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Description
@@ -29,11 +30,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -52,6 +54,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import io.esphub.app.R
+import io.esphub.app.core.linux.LinuxRuntime
 import io.esphub.app.core.linux.LinuxPaths
 import io.esphub.app.core.project.ProjectInfo
 import io.esphub.app.core.project.ProjectRepository
@@ -72,6 +75,9 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
     var properties by remember { mutableStateOf<ProjectInfo?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
+    var showImportOptions by remember { mutableStateOf(false) }
+    var gitDialog by remember { mutableStateOf(false) }
+    var gitUrl by remember { mutableStateOf("") }
     val refresh = { scope.launch { projects = repository.list() } }
 
     LaunchedEffect(Unit) { refresh() }
@@ -80,6 +86,15 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
         if (uri != null) scope.launch {
             busy = true
             runCatching { repository.importZip(context.contentResolver, uri) }
+                .onFailure { error = it.message ?: context.getString(R.string.project_import_failed) }
+            busy = false
+            refresh()
+        }
+    }
+    val directoryLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) scope.launch {
+            busy = true
+            runCatching { repository.importDirectory(context.contentResolver, uri) }
                 .onFailure { error = it.message ?: context.getString(R.string.project_import_failed) }
             busy = false
             refresh()
@@ -108,10 +123,7 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
                 Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Text(stringResource(R.string.project_empty), style = MaterialTheme.typography.titleMedium)
                 Text(stringResource(R.string.project_empty_subtitle), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Button(onClick = { importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed")) }) {
-                    Icon(Icons.Filled.Add, contentDescription = null)
-                    Text(stringResource(R.string.project_import))
-                }
+                Text(stringResource(R.string.project_empty_action_hint), color = MaterialTheme.colorScheme.primary)
             }
         } else {
             LazyColumn(
@@ -123,12 +135,10 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed")) },
+        SmallFloatingActionButton(
+            onClick = { showImportOptions = true },
             modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            text = { Text(stringResource(R.string.project_import)) },
-        )
+        ) { Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.project_import)) }
         if (busy) CircularProgressIndicator(Modifier.align(Alignment.Center))
     }
 
@@ -176,6 +186,97 @@ fun ProjectsScreen(onManage: (ProjectInfo) -> Unit) {
     }
 
     properties?.let { project -> ProjectPropertiesDialog(project) { properties = null } }
+
+    if (showImportOptions) {
+        ModalBottomSheet(onDismissRequest = { showImportOptions = false }) {
+            ImportOptions(
+                onZip = {
+                    showImportOptions = false
+                    importLauncher.launch(arrayOf("application/zip", "application/x-zip-compressed"))
+                },
+                onDirectory = {
+                    showImportOptions = false
+                    directoryLauncher.launch(null)
+                },
+                onGit = {
+                    showImportOptions = false
+                    gitDialog = true
+                },
+            )
+        }
+    }
+
+    if (gitDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) gitDialog = false },
+            title = { Text(stringResource(R.string.project_import_git)) },
+            text = {
+                OutlinedTextField(
+                    value = gitUrl,
+                    onValueChange = { gitUrl = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(stringResource(R.string.project_git_url_hint)) },
+                    placeholder = { Text("https://github.com/user/project.git") },
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = gitUrl.isNotBlank() && !busy,
+                    onClick = {
+                        val url = gitUrl.trim()
+                        gitDialog = false
+                        busy = true
+                        scope.launch {
+                            runCatching {
+                                val name = repository.nextGitDirectoryName(url)
+                                LinuxRuntime(context).cloneGit(url, name)
+                            }.onFailure { error = it.message ?: context.getString(R.string.project_import_failed) }
+                            busy = false
+                            refresh()
+                        }
+                    },
+                ) { Text(stringResource(R.string.project_git_clone)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { gitDialog = false }, enabled = !busy) {
+                    Text(stringResource(R.string.label_cancel))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun ImportOptions(
+    onZip: () -> Unit,
+    onDirectory: () -> Unit,
+    onGit: () -> Unit,
+) {
+    Column(
+        Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Text(stringResource(R.string.project_import_options_title), style = MaterialTheme.typography.titleLarge)
+        Button(onClick = onDirectory, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.FolderOpen, contentDescription = null)
+            Text(stringResource(R.string.project_import_external_directory), Modifier.padding(start = 10.dp))
+        }
+        OutlinedButton(onClick = onZip, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Archive, contentDescription = null)
+            Text(stringResource(R.string.project_import_zip), Modifier.padding(start = 10.dp))
+        }
+        OutlinedButton(onClick = onGit, modifier = Modifier.fillMaxWidth()) {
+            Icon(Icons.Filled.Code, contentDescription = null)
+            Text(stringResource(R.string.project_import_git), Modifier.padding(start = 10.dp))
+            Text(
+                stringResource(R.string.project_import_git_subtitle),
+                modifier = Modifier.padding(start = 8.dp),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -191,7 +292,7 @@ private fun ProjectRow(project: ProjectInfo, onClick: () -> Unit) {
             Column(Modifier.weight(1f).padding(start = 12.dp)) {
                 Text(project.name, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "${project.type} · ${project.fileCount} 个文件 · ${humanSize(project.sizeBytes)}",
+                    "${project.fileCount} 个文件 · ${humanSize(project.sizeBytes)}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -250,16 +351,15 @@ private fun ProjectPropertiesDialog(project: ProjectInfo, onDismiss: () -> Unit)
                     }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PropertyCard(Icons.Filled.Code, stringResource(R.string.project_type), project.type, Modifier.weight(1f))
                     PropertyCard(Icons.Filled.Description, stringResource(R.string.project_file_count), stringResource(R.string.project_file_count_value, project.fileCount), Modifier.weight(1f))
+                    PropertyCard(Icons.Filled.Storage, stringResource(R.string.project_size), humanSize(project.sizeBytes), Modifier.weight(1f))
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PropertyCard(Icons.Filled.Storage, stringResource(R.string.project_size), humanSize(project.sizeBytes), Modifier.weight(1f))
                     PropertyCard(
                         Icons.Filled.AccessTime,
                         stringResource(R.string.project_modified),
                         DateFormat.getDateTimeInstance(DateFormat.MEDIUM, DateFormat.SHORT).format(Date(project.lastModified)),
-                        Modifier.weight(1f),
+                        Modifier.fillMaxWidth(),
                     )
                 }
                 Surface(
