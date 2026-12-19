@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.animation.core.tween
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Download
@@ -187,7 +188,11 @@ private fun HomeScreen(
                     val selected = pagerState.currentPage == index
                     NavigationBarItem(
                         selected = selected,
-                        onClick = { scope.launch { pagerState.animateScrollToPage(index) } },
+                        onClick = {
+                            scope.launch {
+                                pagerState.animateScrollToPage(index, animationSpec = tween(durationMillis = 180))
+                            }
+                        },
                         icon = { Icon(dest.icon, contentDescription = stringResource(dest.labelRes)) },
                         label = { if (selected) Text(stringResource(dest.labelRes)) else {} },
                         alwaysShowLabel = false,
