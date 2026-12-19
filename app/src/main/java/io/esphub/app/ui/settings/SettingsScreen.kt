@@ -35,7 +35,6 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,12 +45,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.esphub.app.R
 import io.esphub.app.data.prefs.AppSettings
-import io.esphub.app.core.linux.LinuxRuntime
 import io.esphub.app.ui.components.ActionRow
 import io.esphub.app.ui.components.GroupHeader
 import io.esphub.app.ui.components.SectionCard
@@ -77,26 +74,13 @@ fun SettingsScreen(
     onDeleteLinuxEnvironment: suspend () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    var linuxInstalled by remember { mutableStateOf(false) }
     var themeDialog by remember { mutableStateOf(false) }
     var accentDialog by remember { mutableStateOf(false) }
     var aboutPage by remember { mutableStateOf(-1) }
     var removeEnvironmentDialog by remember { mutableStateOf(false) }
     var removingEnvironment by remember { mutableStateOf(false) }
     var environmentError by remember { mutableStateOf<String?>(null) }
-
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
-                linuxInstalled = LinuxRuntime(context).isUbuntuInstalled()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        linuxInstalled = LinuxRuntime(context).isUbuntuInstalled()
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
 
     val versionName = remember {
             runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: "0.1.0" }.getOrDefault("0.1.0")
@@ -144,30 +128,28 @@ fun SettingsScreen(
             ) { onAutoReset(it) }
         }
 
-        if (linuxInstalled) {
-            GroupHeader(stringResource(R.string.label_build_environment))
-            SectionCard {
-                ActionRow(
-                    label = stringResource(R.string.label_linux_terminal),
-                    subtitle = stringResource(R.string.msg_linux_terminal_subtitle),
-                    icon = Icons.Filled.Terminal,
-                ) { onOpenLinuxTerminal() }
-                ActionRow(
-                    label = stringResource(R.string.label_linux_command_test),
-                    subtitle = stringResource(R.string.msg_linux_command_test_subtitle),
-                    icon = Icons.Filled.Code,
-                ) { onOpenLinuxCommandTest() }
-                ActionRow(
-                    label = stringResource(R.string.workspace_title),
-                    subtitle = stringResource(R.string.workspace_location),
-                    icon = Icons.Filled.FolderOpen,
-                ) { onOpenWorkspaceFiles() }
-                ActionRow(
-                    label = stringResource(R.string.label_delete_linux_environment),
-                    subtitle = stringResource(R.string.msg_delete_linux_environment_subtitle),
-                    icon = Icons.Filled.Delete,
-                ) { removeEnvironmentDialog = true }
-            }
+        GroupHeader(stringResource(R.string.label_build_environment))
+        SectionCard {
+            ActionRow(
+                label = stringResource(R.string.label_linux_terminal),
+                subtitle = stringResource(R.string.msg_linux_terminal_subtitle),
+                icon = Icons.Filled.Terminal,
+            ) { onOpenLinuxTerminal() }
+            ActionRow(
+                label = stringResource(R.string.label_linux_command_test),
+                subtitle = stringResource(R.string.msg_linux_command_test_subtitle),
+                icon = Icons.Filled.Code,
+            ) { onOpenLinuxCommandTest() }
+            ActionRow(
+                label = stringResource(R.string.workspace_title),
+                subtitle = stringResource(R.string.workspace_location),
+                icon = Icons.Filled.FolderOpen,
+            ) { onOpenWorkspaceFiles() }
+            ActionRow(
+                label = stringResource(R.string.label_delete_linux_environment),
+                subtitle = stringResource(R.string.msg_delete_linux_environment_subtitle),
+                icon = Icons.Filled.Delete,
+            ) { removeEnvironmentDialog = true }
         }
 
         GroupHeader(stringResource(R.string.label_about))
