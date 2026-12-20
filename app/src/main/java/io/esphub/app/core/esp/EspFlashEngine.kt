@@ -105,9 +105,11 @@ class EspFlashEngine(
             emit(FlashStage.Handshaking, 45, "加载 ${chip!!.label} 高速组件")
             uploadRam(image.text, image.textStart)
             image.data?.let { uploadRam(it, image.dataStart) }
-            command(CMD_MEM_END, ints(0, image.entry.toInt()), expectResponse = false)
+            command(CMD_MEM_END, ints(0, image.entry.toInt()), timeout = 3000)
             val greeting = nextFrame(4000) ?: fail("高速组件没有响应")
-            if (greeting.toString(Charsets.US_ASCII) != "OHAI") fail("高速组件启动握手无效")
+            if (!greeting.contentEquals(STUB_GREETING)) {
+                fail("高速组件启动握手无效：${greeting.toHex()}")
+            }
             useStub = true
             emit(FlashStage.Handshaking, 85, "高速模式已启动")
         }
@@ -178,7 +180,18 @@ class EspFlashEngine(
     }
 
     private fun identifyChip(): Chip? {
-        val magic = runCatching { readRegister(0x40001007) }.getOrNull()
+        // ESP32-S3 exposes chip_id in GET_SECURITY_INFO. It must precede the
+        // legacy magic-register fallback used by older ROMs.
+        runCatching {
+            val info = command(CMD_GET_SECURITY_INFO, responseData = -1, timeout = 3000)
+            if (info.size >= 16) {
+                val id = readInt(info, 12)
+                Chip.fromImageChipId(id)
+            } else null
+        }.getOrNull()?.let { return it }
+
+        // Espressif's ROM chip-detection register starts at 0x40001000.
+        val magic = runCatching { readRegister(0x40001000) }.getOrNull()
         return magic?.let(Chip::fromMagic)
     }
 
@@ -374,6 +387,8 @@ class EspFlashEngine(
         write(value); write(value ushr 8); write(value ushr 16); write(value ushr 24)
     }
     private fun String.hexBytes(): ByteArray = chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+    private fun ByteArray.toHex(): String = take(48).joinToString(" ") { "%02X".format(it.toInt() and 0xFF) } +
+        if (size > 48) " … ($size bytes)" else ""
 
     companion object {
         private const val ROM_BAUD = 115200
@@ -394,6 +409,8 @@ class EspFlashEngine(
         private const val CMD_DEFL_DATA = 0x11
         private const val CMD_DEFL_END = 0x12
         private const val CMD_FLASH_MD5 = 0x13
+        private const val CMD_GET_SECURITY_INFO = 0x14
         private const val CMD_ERASE_FLASH = 0xD0
+        private val STUB_GREETING = "OHAI".toByteArray(Charsets.US_ASCII)
     }
 }
