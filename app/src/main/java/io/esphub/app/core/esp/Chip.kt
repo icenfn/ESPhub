@@ -5,7 +5,7 @@ package io.esphub.app.core.esp
  *
  * @param stubAsset assets/stubs 下的 JSON 名（不含扩展名）
  * @param imageChipId 镜像头与 get-security-info 返回的芯片 ID
- * @param magicValues ROM 在 0x40001007 处暴露的识别值，一个型号可能对应多个值
+ * @param magicValues 旧 ROM 的芯片识别寄存器值，一个型号可能对应多个值
  */
 enum class Chip(
     val label: String,
@@ -24,6 +24,9 @@ enum class Chip(
     ESP32C61("ESP32-C61", "esp32c61", 20, IntArray(0), 0x60002018L),
     ESP32H2("ESP32-H2", "esp32h2", 16, intArrayOf(0xD7B73E80.toInt()), 0x60002018L),
     ESP32P4("ESP32-P4", "esp32p4", 18, intArrayOf(0x0ADDBAD0), 0x60002018L),
+    ESP32H21("ESP32-H21", "", 25, IntArray(0)),
+    ESP32H4("ESP32-H4", "", 28, IntArray(0)),
+    ESP32S31("ESP32-S31", "", 32, IntArray(0)),
     ESP8266("ESP8266", "esp8266", -1, intArrayOf(0xFFF0C101.toInt()), 0x60000194L),
     ;
 

@@ -204,11 +204,11 @@ private fun FirmwareRow(file: FirmwareFile, onEdit: () -> Unit, onRemove: () -> 
         shape = MaterialTheme.shapes.medium,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(horizontal = 9.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Surface(shape = MaterialTheme.shapes.small, color = MaterialTheme.colorScheme.secondaryContainer) {
                     Icon(Icons.Filled.Description, contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(10.dp).size(22.dp))
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer, modifier = Modifier.padding(7.dp).size(18.dp))
                 }
                 Column(Modifier.weight(1f)) {
                     Text(
@@ -224,7 +224,7 @@ private fun FirmwareRow(file: FirmwareFile, onEdit: () -> Unit, onRemove: () -> 
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onRemove) {
+                IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
                     Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.label_delete))
                 }
             }
@@ -234,11 +234,11 @@ private fun FirmwareRow(file: FirmwareFile, onEdit: () -> Unit, onRemove: () -> 
                 color = MaterialTheme.colorScheme.primaryContainer,
                 contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ) {
-                Row(Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text("0x" + file.address.toString(16).uppercase(), fontFamily = FontFamily.Monospace,
-                        style = MaterialTheme.typography.labelLarge)
-                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.label_edit_address), modifier = Modifier.size(16.dp))
+                        style = MaterialTheme.typography.labelMedium)
+                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.label_edit_address), modifier = Modifier.size(14.dp))
                 }
             }
             FlowRow(

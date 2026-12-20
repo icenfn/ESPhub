@@ -100,18 +100,21 @@ class EspFlashEngine(
         emit(FlashStage.Handshaking, 35, "已识别 ${chip!!.label}")
         useStub = false
         if (enableStub) {
-            val image = StubFlasher.load(context, chip!!)
-                ?: fail("${chip!!.label} 没有可用的高速组件")
-            emit(FlashStage.Handshaking, 45, "加载 ${chip!!.label} 高速组件")
-            uploadRam(image.text, image.textStart)
-            image.data?.let { uploadRam(it, image.dataStart) }
-            command(CMD_MEM_END, ints(0, image.entry.toInt()), timeout = 3000)
-            val greeting = nextFrame(4000) ?: fail("高速组件没有响应")
-            if (!greeting.contentEquals(STUB_GREETING)) {
-                fail("高速组件启动握手无效：${greeting.toHex()}")
+            val stub = if (chip!!.stubAsset.isNotBlank()) StubFlasher.load(context, chip!!) else null
+            if (stub == null) {
+                emit(FlashStage.Handshaking, 55, "${chip!!.label} 暂无内置高速组件，使用 ROM 兼容模式")
+            } else {
+                emit(FlashStage.Handshaking, 45, "加载 ${chip!!.label} 高速组件")
+                uploadRam(stub.text, stub.textStart)
+                stub.data?.let { uploadRam(it, stub.dataStart) }
+                command(CMD_MEM_END, ints(0, stub.entry.toInt()), timeout = 3000)
+                val greeting = nextFrame(4000) ?: fail("高速组件没有响应")
+                if (!greeting.contentEquals(STUB_GREETING)) {
+                    fail("高速组件启动握手无效：${greeting.toHex()}")
+                }
+                useStub = true
+                emit(FlashStage.Handshaking, 85, "高速模式已启动")
             }
-            useStub = true
-            emit(FlashStage.Handshaking, 85, "高速模式已启动")
         }
         if (targetBaud != ROM_BAUD) setBaud(targetBaud)
         command(CMD_SPI_ATTACH, if (useStub) ints(0) else ints(0, 0))
