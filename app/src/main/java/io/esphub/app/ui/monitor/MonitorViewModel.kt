@@ -188,6 +188,13 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         }
         viewModelScope.launch {
             try {
+                val device = usbManager.deviceList.values.firstOrNull { it.deviceId == deviceId }
+                    ?: throw IllegalStateException("USB 设备已断开，请重新扫描")
+                if (!UsbHub.requestPermission(getApplication(), device)) {
+                    _state.update { it.copy(snackbar = "未获得 USB 权限。请在系统弹窗中允许 ESPhub 访问设备后重试。") }
+                    refreshDevices()
+                    return@launch
+                }
                 monitor.connect(usbManager, deviceId, 0, s.baudRate)
                 monitor.setControlSignals(s.dtr, s.rts)
             } catch (t: PortOccupiedException) {
