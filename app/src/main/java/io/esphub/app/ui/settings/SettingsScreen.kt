@@ -140,14 +140,14 @@ fun SettingsScreen(
                 label = stringResource(R.string.label_stub_mode),
                 subtitle = stringResource(R.string.msg_stub_mode_introduce),
                 checked = settings.useStub,
-                icon = Icons.Filled.Speed,
+                icon = Icons.Filled.Terminal,
             ) { onUseStub(it) }
             SwitchRow(
                 label = stringResource(R.string.label_compress_firmware),
                 subtitle = stringResource(R.string.msg_compress_firmware_introduce),
                 checked = settings.useStub && settings.compressFirmware,
                 enabled = settings.useStub,
-                icon = Icons.Filled.Compress,
+                icon = Icons.Filled.Code,
             ) { onCompressFirmware(it) }
         }
 
