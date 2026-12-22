@@ -43,6 +43,11 @@ data class MonitorUiState(
     val quickCommands: List<QuickCommand> = emptyList(),
     val snackbar: String? = null,
     val showSettings: Boolean = false,
+    val sendHex: Boolean = false,
+    val ending: MonitorEnding = MonitorEnding.CRLF,
+    val dtr: Boolean = true,
+    val rts: Boolean = true,
+    val history: List<String> = emptyList(),
 )
 
 data class LineEntry(
@@ -65,7 +70,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
     private var idCounter = 0L
     private val allLines = ArrayDeque<LineEntry>()
     private val maxLines = 5000
-    private val visibleCap = 600
+    private val visibleCap = 5000
     private val pending = ArrayDeque<LineEntry>()
     private var dropped = 0
     private var flushScheduled = false
@@ -158,13 +163,15 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         val list = UsbHub.devices(getApplication()).map { device ->
             byId[device.deviceId] ?: Triple(device.deviceId, 0, UsbSerialProberCompat.label(device))
         }
-        _state.update { it.copy(devices = list, selectedDeviceId = it.selectedDeviceId ?: list.firstOrNull()?.first) }
+        _state.update { st -> st.copy(devices = list, selectedDeviceId = st.selectedDeviceId?.takeIf { id -> list.any { it.first == id } } ?: list.firstOrNull()?.first) }
     }
 
     fun selectDevice(deviceId: Int) = _state.update { it.copy(selectedDeviceId = deviceId) }
     fun setBaudInput(value: String) = _state.update { it.copy(baudRateInput = value) }
     fun applyBaudRate() {
-        val v = _state.value.baudRateInput.toIntOrNull() ?: return
+        val v = _state.value.baudRateInput.toIntOrNull()?.takeIf { it > 0 } ?: run {
+            _state.update { it.copy(snackbar = "请输入有效的正整数波特率") }; return
+        }
         _state.update { it.copy(baudRate = v) }
         monitor.setBaudRate(v)
     }
@@ -182,6 +189,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 monitor.connect(usbManager, deviceId, 0, s.baudRate)
+                monitor.setControlSignals(s.dtr, s.rts)
             } catch (t: PortOccupiedException) {
                 _state.update { it.copy(snackbar = "串口被其他功能占用：${t.message ?: ""}") }
             } catch (t: Throwable) {
@@ -206,32 +214,37 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setControlSignals(high: Boolean) {
         monitor.setControlSignals(dtr = high, rts = high)
+        _state.update { it.copy(dtr = high, rts = high) }
     }
+
+    fun setDtr(high: Boolean) { monitor.setControlSignals(high, null); _state.update { it.copy(dtr = high) } }
+    fun setRts(high: Boolean) { monitor.setControlSignals(null, high); _state.update { it.copy(rts = high) } }
+    fun toggleSendHex() = _state.update { it.copy(sendHex = !it.sendHex) }
+    fun setEnding(ending: MonitorEnding) = _state.update { it.copy(ending = ending) }
 
     fun clearBuffer() {
         synchronized(allLines) { allLines.clear(); pending.clear() }; dropped = 0
         _state.update { it.copy(lines = emptyList(), droppedLines = 0) }
     }
 
-    fun send(text: String = _state.value.input, hex: Boolean = _state.value.hexMode, newline: Boolean = _state.value.newline) {
-        if (text.isBlank()) return
+    fun send(text: String = _state.value.input, hex: Boolean = _state.value.sendHex, newline: Boolean = false, ending: MonitorEnding = _state.value.ending) {
+        if (!monitor.isConnected) { _state.update { it.copy(snackbar = "请先连接串口") }; return }
+        if (text.isEmpty()) return
+        val payload = try { if (hex) parseMonitorHex(text) else text.toByteArray() }
+        catch (e: IllegalArgumentException) { _state.update { it.copy(snackbar = e.message) }; return }
+        val suffix = if (newline) MonitorEnding.CRLF.suffix else ending.suffix
         viewModelScope.launch {
-            val payload = if (hex) parseHex(text) else text.toByteArray()
-            monitor.send(payload, newline)
-            if (text == _state.value.input) _state.update { it.copy(input = "") }
+            monitor.send(payload + suffix.toByteArray(), false)
+            _state.update { it.copy(input = if (text == it.input) "" else it.input, history = (listOf(text) + it.history.filterNot { old -> old == text }).take(30)) }
         }
     }
 
-    private fun parseHex(text: String): ByteArray {
-        val clean = text.replace(" ", "").replace("0x", "", ignoreCase = true).replace(",", "")
-        if (clean.length % 2 != 0) return text.toByteArray()
-        return clean.chunked(2).mapNotNull { it.toIntOrNull(16)?.toByte() }.toByteArray()
-    }
-
-    fun addQuickCommand(label: String, payload: String, hex: Boolean) {
+    fun addQuickCommand(label: String, payload: String, hex: Boolean, appendNewline: Boolean = true, id: Long = 0) {
+        if (label.isBlank() || payload.isEmpty()) return
+        if (hex) try { parseMonitorHex(payload) } catch (e: IllegalArgumentException) { _state.update { it.copy(snackbar = e.message) }; return }
         viewModelScope.launch {
             db.quickCommandDao().upsert(
-                QuickCommand(label = label, payload = payload, hex = hex, sortOrder = _state.value.quickCommands.size),
+                QuickCommand(id = id, label = label.trim(), payload = payload, hex = hex, appendNewline = appendNewline, sortOrder = _state.value.quickCommands.firstOrNull { it.id == id }?.sortOrder ?: _state.value.quickCommands.size),
             )
         }
     }
@@ -245,7 +258,7 @@ class MonitorViewModel(app: Application) : AndroidViewModel(app) {
         val body = synchronized(allLines) {
             allLines.joinToString("\n") { line ->
                 val ts = if (s.showTimestamps) "[${timeFormat.format(Date(line.timestampMs))}] " else ""
-                ts + (if (line.isRx) "RX " else "TX ") + line.text
+                ts + (if (line.isRx) "RX " else "TX ") + monitorBody(line, s.hexMode)
             }
         }
         if (body.isEmpty()) return null
